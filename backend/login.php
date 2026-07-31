@@ -2,17 +2,23 @@
 
 include "db.php";
 
-
 $username = $_POST["username"];
 $password = $_POST["password"];
 
 
-$sql = "SELECT * FROM users 
-        WHERE username='$username'
-        AND password='$password'";
+$sql = "SELECT * FROM users WHERE username=? AND password=?";
 
+$stmt = $conn->prepare($sql);
 
-$result = $conn->query($sql);
+$stmt->bind_param(
+    "ss",
+    $username,
+    $password
+);
+
+$stmt->execute();
+
+$result = $stmt->get_result();
 
 
 if ($result->num_rows > 0) {
@@ -26,6 +32,7 @@ if ($result->num_rows > 0) {
 }
 
 
+$stmt->close();
 $conn->close();
 
 ?>
