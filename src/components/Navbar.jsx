@@ -4,7 +4,6 @@ function Navbar() {
   return (
     <nav className="navbar">
       <div className="nav-content">
-
         {/* Logo */}
         <div className="logo">
           <img src={logo} alt="Project Sphere Logo" />
@@ -25,10 +24,7 @@ function Navbar() {
         </ul>
 
         {/* Login Button */}
-        <button className="login-btn">
-          Log In
-        </button>
-
+        <button className="login-btn">Log In</button>
       </div>
     </nav>
   );
