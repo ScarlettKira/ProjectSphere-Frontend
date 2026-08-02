@@ -1,38 +1,19 @@
-import heroImage from "../assets/space-planet.png";
+import { ArrowRight } from 'lucide-react';
+import planet from '../assets/planet.png';
 
-function Hero() {
+export default function Hero({ onExplore }) {
   return (
-    <section className="hero">
-      <div className="container hero-content">
-        {/* Left Content */}
-        <div className="hero-left">
-          <h1>
-            Showcase Student Innovation.
-            <br />
-            Discover, Explore.
-            <br />
-            <span>Build The Future Together.</span>
-          </h1>
-
-          <p>
-            Project Sphere is a platform for university students to showcase
-            their innovative projects, collaborate with peers, and inspire the
-            next generation of creators.
-          </p>
-
-          <button className="hero-btn">
-            Explore Projects
-            <span className="arrow">→</span>
-          </button>
-        </div>
-
-        {/* Right Image */}
-        <div className="hero-right">
-          <img src={heroImage} alt="Planet Illustration" />
-        </div>
+    <section className="hero" id="discover">
+      <div className="hero-copy">
+        <h1>Showcase Student Innovation.<br />Discover, Explore.</h1>
+        <h2 className="gradient-heading">Build The Future Together.</h2>
+        <p className="hero-description">Project Sphere is a platform for university students to showcase their projects—a sphere for exchanging creative ideas.</p>
+        <button className="primary-button" onClick={onExplore}>Explore Projects <ArrowRight size={17} /></button>
+      </div>
+      <div className="hero-art" aria-hidden="true">
+        <img src={planet} alt="" />
+        <span className="planet-shadow" />
       </div>
     </section>
   );
 }
-
-export default Hero;

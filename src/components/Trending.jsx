@@ -1,33 +1,52 @@
-const data = [
+import { ArrowRight } from 'lucide-react';
+import ProjectCard from './ProjectCard.jsx';
+import nebulaImage from '../assets/nebula-ui.png';
+import ecoImage from '../assets/eco-predictor.png';
+import aeroImage from '../assets/aero-drone.png';
+
+const projects = [
   {
-    title: "Nebula UI Kit",
-    desc: "A futuristic design system for apps.",
+    image: nebulaImage,
+    title: 'Nebula UI Kit',
+    description: 'A comprehensive design system focusing on spatial interfaces and glassmorphic experiences.',
+    tags: ['UI/UX', 'Senior Year'],
+    author: 'Alex Santos',
+    initials: 'AS',
   },
   {
-    title: "Eco-Predictor",
-    desc: "AI model predicting climate patterns.",
+    image: ecoImage,
+    title: 'Eco-Predictor',
+    description: 'Machine learning models predicting local climate anomalies using open-source environmental data.',
+    tags: ['Data Science'],
+    author: 'Mia Chen',
+    initials: 'MC',
   },
   {
-    title: "Aero-Drone V2",
-    desc: "Smart drone for mapping and delivery.",
+    image: aeroImage,
+    title: 'Aero-Drone V2',
+    description: 'A lightweight, energy-efficient drone chassis designed for rapid urban delivery research.',
+    tags: ['Engineering'],
+    author: 'James Doe',
+    initials: 'JD',
   },
 ];
 
-export default function Trending() {
+export default function Trending({ setToast }) {
   return (
-    <section className="trending">
-      <div className="section-header">
+    <section className="projects-section" id="projects">
+      <div className="section-heading">
         <h2>Trending Innovations</h2>
-        <a href="#">View all →</a>
+        <button
+          className="text-button"
+          onClick={() => setToast('All project categories are coming soon.')}
+        >
+          View all <ArrowRight size={14} />
+        </button>
       </div>
 
-      <div className="cards">
-        {data.map((item, i) => (
-          <div className="card" key={i}>
-            <div className="card-img" />
-            <h3>{item.title}</h3>
-            <p>{item.desc}</p>
-          </div>
+      <div className="project-grid">
+        {projects.map((project) => (
+          <ProjectCard key={project.title} project={project} />
         ))}
       </div>
     </section>
