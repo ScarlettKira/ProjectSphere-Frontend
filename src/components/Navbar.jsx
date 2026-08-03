@@ -1,37 +1,29 @@
-import logo from "../assets/logo.png";
+import { Menu, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import logo from '../assets/logo.png';
 
-function Navbar() {
+export default function Navbar({ menuOpen, setMenuOpen, onNavigate }) {
   return (
-    <nav className="navbar">
-      <div className="nav-content">
+    <header className="header">
+      <a className="brand" href="#top" aria-label="Project Sphere home">
+        <img src={logo} alt="" />
+        <span><small>PROJECT</small>SPHERE</span>
+      </a>
 
-        {/* Logo */}
-        <div className="logo">
-          <img src={logo} alt="Project Sphere Logo" />
-          <h2>PROJECT SPHERE</h2>
-        </div>
+      <button
+        className="menu-button"
+        onClick={() => setMenuOpen((value) => !value)}
+        aria-label="Toggle navigation"
+        aria-expanded={menuOpen}
+      >
+        {menuOpen ? <X size={25} /> : <Menu size={25} />}
+      </button>
 
-        {/* Navigation */}
-        <ul className="nav-links">
-          <li>
-            <a href="#" className="active">
-              Discover
-            </a>
-          </li>
-
-          <li>
-            <a href="#">About</a>
-          </li>
-        </ul>
-
-        {/* Login Button */}
-        <button className="login-btn">
-          Log In
-        </button>
-
-      </div>
-    </nav>
+      <nav className={menuOpen ? 'nav nav-open' : 'nav'} aria-label="Main navigation">
+        <button className="nav-link active" onClick={() => onNavigate('discover')}>Discover</button>
+        <button className="nav-link" onClick={() => onNavigate('about')}>About</button>
+        <Link className="login-button" to="/login" onClick={() => setMenuOpen(false)}>Log In</Link>
+      </nav>
+    </header>
   );
 }
-
-export default Navbar;
