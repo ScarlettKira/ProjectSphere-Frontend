@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bell, Bookmark, BookmarkCheck, ChevronDown, Clock3, Folder, Heart, Menu, MonitorSmartphone, Rocket, Search } from 'lucide-react';
 import DashboardSidebar from '../components/DashboardSidebar.jsx';
 import ProjectsView from '../components/ProjectsView.jsx';
+import BookmarksView from '../components/BookmarksView.jsx';
 import logo from '../assets/logo.png';
 import nebula from '../assets/nebula-ui.png';
 import eco from '../assets/eco-predictor.png';
@@ -28,7 +29,7 @@ function Stat({ kind, badge, label, value }) {
 }
 
 function Card({ project, onLike, onBookmark }) {
-  return <article className="dash-card"><div className="card-img"><img src={project.image} alt={project.title}/><button aria-label="Toggle bookmark" onClick={() => onBookmark(project.id)}>{project.bookmarked ? <BookmarkCheck/> : <Bookmark/>}</button></div><div className="card-body"><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label="Toggle like" onClick={() => onLike(project.id)}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div></article>;
+  return <article className="dash-card"><div className="card-img"><img src={project.image} alt={project.title}/><button className={project.bookmarked ? 'bookmarked' : ''} aria-label="Toggle bookmark" onClick={() => onBookmark(project.id)}>{project.bookmarked ? <BookmarkCheck fill="currentColor"/> : <Bookmark/>}</button></div><div className="card-body"><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label="Toggle like" onClick={() => onLike(project.id)}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div></article>;
 }
 
 function DashboardOverview({ projects, search, onLike, onBookmark }) {
@@ -38,11 +39,22 @@ function DashboardOverview({ projects, search, onLike, onBookmark }) {
 export default function Dashboard() {
   const [active, setActive] = useState('dashboard');
   const [search, setSearch] = useState('');
-  const [projects, setProjects] = useState(seedProjects);
+  const [projects, setProjects] = useState(() => {
+    let savedIds = [];
+    try { savedIds = JSON.parse(localStorage.getItem('project-sphere-bookmarks') || '[]'); } catch { savedIds = []; }
+    return seedProjects.map(project => ({ ...project, bookmarked: savedIds.includes(project.id) }));
+  });
   const shown = useMemo(() => projects.filter(project => `${project.title} ${project.description} ${project.author} ${project.tags.join(' ')}`.toLowerCase().includes(search.toLowerCase().trim())), [projects, search]);
   const toggle = (id, key) => setProjects(items => items.map(project => project.id === id ? { ...project, [key]: !project[key] } : project));
   const onLike = id => toggle(id, 'liked');
   const onBookmark = id => toggle(id, 'bookmarked');
+  useEffect(() => {
+    localStorage.setItem('project-sphere-bookmarks', JSON.stringify(projects.filter(project => project.bookmarked).map(project => project.id)));
+  }, [projects]);
 
-  return <div className="dash-page"><Topbar search={search} setSearch={setSearch}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={setActive}/><main className="dash-main">{active === 'projects' ? <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark}/> : <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark}/>}</main></div></div>;
+  let content = <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark}/>;
+  if (active === 'projects') content = <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark}/>;
+  if (active === 'bookmarks') content = <BookmarksView projects={projects} onLike={onLike} onBookmark={onBookmark} onBrowseProjects={() => setActive('projects')}/>;
+
+  return <div className="dash-page"><Topbar search={search} setSearch={setSearch}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={setActive}/><main className="dash-main">{content}</main></div></div>;
 }
