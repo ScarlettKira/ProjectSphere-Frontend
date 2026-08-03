@@ -18,14 +18,14 @@ function matchesCategory(project, category) {
   return tags.includes(category);
 }
 
-function SavedProjectCard({ project, onLike, onBookmark }) {
-  return <article className="bookmark-card">
-    <div className="bookmark-card-image"><img src={project.image} alt={project.title}/><button aria-label={`Remove ${project.title} from bookmarks`} onClick={() => onBookmark(project.id)}><Bookmark fill="currentColor"/></button></div>
-    <div className="bookmark-card-body"><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label={`Like ${project.title}`} onClick={() => onLike(project.id)}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div>
+function SavedProjectCard({ project, onLike, onBookmark, onOpen }) {
+  return <article className="bookmark-card clickable-card" role="button" tabIndex="0" onClick={() => onOpen(project.id)} onKeyDown={event => { if (event.key === 'Enter') onOpen(project.id); }}>
+    <div className="bookmark-card-image"><img src={project.image} alt={project.title}/><button aria-label={`Remove ${project.title} from bookmarks`} onClick={event => { event.stopPropagation(); onBookmark(project.id); }}><Bookmark fill="currentColor"/></button></div>
+    <div className="bookmark-card-body"><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label={`Like ${project.title}`} onClick={event => { event.stopPropagation(); onLike(project.id); }}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div>
   </article>;
 }
 
-export default function BookmarksView({ projects, onLike, onBookmark, onBrowseProjects }) {
+export default function BookmarksView({ projects, onLike, onBookmark, onOpen, onBrowseProjects }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const visibleProjects = useMemo(() => projects.filter(project => {
@@ -36,6 +36,6 @@ export default function BookmarksView({ projects, onLike, onBookmark, onBrowsePr
   return <section className="bookmarks-view">
     <div className="bookmarks-heading"><div><h1>My Bookmarks</h1><p>Here is the collection of cosmic innovations &amp; academic breakthroughs...</p></div><label><Search size={20}/><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search saved projects..."/></label></div>
     <div className="bookmark-filters">{categories.map(([id, label]) => <button key={id} className={category === id ? 'active' : ''} onClick={() => setCategory(id)}>{label}</button>)}</div>
-    {visibleProjects.length ? <div className="bookmark-grid">{visibleProjects.map(project => <SavedProjectCard key={project.id} project={project} onLike={onLike} onBookmark={onBookmark}/>)}</div> : <div className="bookmarks-empty"><Bookmark/><h2>No saved projects yet</h2><p>Bookmark a project from the dashboard and it will appear here.</p><button onClick={onBrowseProjects}>Browse Projects</button></div>}
+    {visibleProjects.length ? <div className="bookmark-grid">{visibleProjects.map(project => <SavedProjectCard key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen}/>)}</div> : <div className="bookmarks-empty"><Bookmark/><h2>No saved projects yet</h2><p>Bookmark a project from the dashboard and it will appear here.</p><button onClick={onBrowseProjects}>Browse Projects</button></div>}
   </section>;
 }

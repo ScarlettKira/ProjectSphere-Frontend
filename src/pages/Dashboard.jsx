@@ -3,6 +3,8 @@ import { Bell, Bookmark, BookmarkCheck, ChevronDown, Clock3, Folder, Heart, Menu
 import DashboardSidebar from '../components/DashboardSidebar.jsx';
 import ProjectsView from '../components/ProjectsView.jsx';
 import BookmarksView from '../components/BookmarksView.jsx';
+import SettingsView from '../components/SettingsView.jsx';
+import ProjectDetailView from '../components/ProjectDetailView.jsx';
 import logo from '../assets/logo.png';
 import nebula from '../assets/nebula-ui.png';
 import eco from '../assets/eco-predictor.png';
@@ -28,12 +30,12 @@ function Stat({ kind, badge, label, value }) {
   return <article className={`stat ${kind}`}><i/><div className="stat-top"><b>{kind === 'likes' ? <Heart fill="currentColor"/> : <Folder fill="currentColor"/>}</b><span>{badge}</span></div><small>{label}</small>{kind === 'weekly' ? <button>{value}</button> : <strong>{value}</strong>}</article>;
 }
 
-function Card({ project, onLike, onBookmark }) {
-  return <article className="dash-card"><div className="card-img"><img src={project.image} alt={project.title}/><button className={project.bookmarked ? 'bookmarked' : ''} aria-label="Toggle bookmark" onClick={() => onBookmark(project.id)}>{project.bookmarked ? <BookmarkCheck fill="currentColor"/> : <Bookmark/>}</button></div><div className="card-body"><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label="Toggle like" onClick={() => onLike(project.id)}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div></article>;
+function Card({ project, onLike, onBookmark, onOpen }) {
+  return <article className="dash-card clickable-card" role="button" tabIndex="0" onClick={() => onOpen(project.id)} onKeyDown={event => { if (event.key === 'Enter') onOpen(project.id); }}><div className="card-img"><img src={project.image} alt={project.title}/><button className={project.bookmarked ? 'bookmarked' : ''} aria-label="Toggle bookmark" onClick={event => { event.stopPropagation(); onBookmark(project.id); }}>{project.bookmarked ? <BookmarkCheck fill="currentColor"/> : <Bookmark/>}</button></div><div className="card-body"><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label="Toggle like" onClick={event => { event.stopPropagation(); onLike(project.id); }}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div></article>;
 }
 
-function DashboardOverview({ projects, search, onLike, onBookmark }) {
-  return <><section className="welcome"><h1>Welcome back, <span>John John!</span></h1><p>Here is an overview of your academic journey and project impact.</p></section><section className="stats"><Stat kind="projects" badge="+2 this month" label="Total Projects" value="30"/><Stat kind="likes" badge="+450 this week" label="Total Likes" value="3.4k"/><Stat kind="weekly" badge="↗ 7 Projects" label="The Projects of the Week" value="Explore"/></section><section className="dash-section"><div className="section-head"><h2>Trending Projects</h2><button>View all <span>→</span></button></div><div className="cards">{projects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark}/>)}</div>{!projects.length && <p className="empty">No projects match “{search}”.</p>}</section><section className="dash-section recent"><div className="section-head"><h2><Clock3/> Recently Uploaded Projects</h2><button>View all <span>→</span></button></div><div className="recent-head"><span>Projects</span><span>Category</span><span>Uploaded By</span><span>Date</span><span>Action</span></div>{recent.map(item => { const Icon = item.icon; return <article className="recent-row" key={item.id}><div className={`recent-icon ${item.tone}`}><Icon/></div><div><h3>{item.title}</h3><p>{item.description}</p></div><div className="chips"><span>AI &amp; ML</span><span>Final Year</span></div><div className="people"><b>JJ</b><b>AL</b></div><time>1.1.2026</time><button aria-label="More options"><Menu/></button></article>; })}</section></>;
+function DashboardOverview({ projects, search, onLike, onBookmark, onOpen }) {
+  return <><section className="welcome"><h1>Welcome back, <span>John John!</span></h1><p>Here is an overview of your academic journey and project impact.</p></section><section className="stats"><Stat kind="projects" badge="+2 this month" label="Total Projects" value="30"/><Stat kind="likes" badge="+450 this week" label="Total Likes" value="3.4k"/><Stat kind="weekly" badge="↗ 7 Projects" label="The Projects of the Week" value="Explore"/></section><section className="dash-section"><div className="section-head"><h2>Trending Projects</h2><button>View all <span>→</span></button></div><div className="cards">{projects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen}/>)}</div>{!projects.length && <p className="empty">No projects match “{search}”.</p>}</section><section className="dash-section recent"><div className="section-head"><h2><Clock3/> Recently Uploaded Projects</h2><button>View all <span>→</span></button></div><div className="recent-head"><span>Projects</span><span>Category</span><span>Uploaded By</span><span>Date</span><span>Action</span></div>{recent.map(item => { const Icon = item.icon; return <article className="recent-row" key={item.id}><div className={`recent-icon ${item.tone}`}><Icon/></div><div><h3>{item.title}</h3><p>{item.description}</p></div><div className="chips"><span>AI &amp; ML</span><span>Final Year</span></div><div className="people"><b>JJ</b><b>AL</b></div><time>1.1.2026</time><button aria-label="More options"><Menu/></button></article>; })}</section></>;
 }
 
 export default function Dashboard() {
@@ -44,6 +46,7 @@ export default function Dashboard() {
     try { savedIds = JSON.parse(localStorage.getItem('project-sphere-bookmarks') || '[]'); } catch { savedIds = []; }
     return seedProjects.map(project => ({ ...project, bookmarked: savedIds.includes(project.id) }));
   });
+  const [selectedProjectId, setSelectedProjectId] = useState(null);
   const shown = useMemo(() => projects.filter(project => `${project.title} ${project.description} ${project.author} ${project.tags.join(' ')}`.toLowerCase().includes(search.toLowerCase().trim())), [projects, search]);
   const toggle = (id, key) => setProjects(items => items.map(project => project.id === id ? { ...project, [key]: !project[key] } : project));
   const onLike = id => toggle(id, 'liked');
@@ -52,9 +55,14 @@ export default function Dashboard() {
     localStorage.setItem('project-sphere-bookmarks', JSON.stringify(projects.filter(project => project.bookmarked).map(project => project.id)));
   }, [projects]);
 
-  let content = <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark}/>;
-  if (active === 'projects') content = <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark}/>;
-  if (active === 'bookmarks') content = <BookmarksView projects={projects} onLike={onLike} onBookmark={onBookmark} onBrowseProjects={() => setActive('projects')}/>;
+  let content = <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark} onOpen={setSelectedProjectId}/>;
+  if (active === 'projects') content = <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark} onOpen={setSelectedProjectId}/>;
+  if (active === 'bookmarks') content = <BookmarksView projects={projects} onLike={onLike} onBookmark={onBookmark} onOpen={setSelectedProjectId} onBrowseProjects={() => setActive('projects')}/>;
+  if (active === 'settings') content = <SettingsView/>;
+  const selectedProject = projects.find(project => project.id === selectedProjectId);
+  if (selectedProject) content = <ProjectDetailView project={selectedProject} onLike={onLike} onBookmark={onBookmark}/>;
 
-  return <div className="dash-page"><Topbar search={search} setSearch={setSearch}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={setActive}/><main className="dash-main">{content}</main></div></div>;
+  const specialMode = active === 'settings' ? 'settings-mode' : selectedProject ? 'detail-mode' : '';
+  const navigate = page => { setSelectedProjectId(null); setActive(page); };
+  return <div className={`dash-page ${specialMode}`}><Topbar search={search} setSearch={setSearch}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={navigate}/><main className="dash-main">{content}</main></div></div>;
 }
