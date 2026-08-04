@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bookmark, Heart, Search } from 'lucide-react';
+import { Bookmark, Heart } from 'lucide-react';
 
 const categories = [
   ['all', 'All Projects'],
@@ -25,8 +25,7 @@ function SavedProjectCard({ project, onLike, onBookmark, onOpen }) {
   </article>;
 }
 
-export default function BookmarksView({ projects, onLike, onBookmark, onOpen, onBrowseProjects }) {
-  const [query, setQuery] = useState('');
+export default function BookmarksView({ projects, onLike, onBookmark, onOpen, onBrowseProjects, query }) {
   const [category, setCategory] = useState('all');
   const visibleProjects = useMemo(() => projects.filter(project => {
     const text = `${project.title} ${project.description} ${project.author} ${project.tags.join(' ')}`.toLowerCase();
@@ -34,7 +33,6 @@ export default function BookmarksView({ projects, onLike, onBookmark, onOpen, on
   }), [projects, query, category]);
 
   return <section className="bookmarks-view">
-    <div className="bookmarks-heading"><div><h1>My Bookmarks</h1><p>Here is the collection of cosmic innovations &amp; academic breakthroughs...</p></div><label><Search size={20}/><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search saved projects..."/></label></div>
     <div className="bookmark-filters">{categories.map(([id, label]) => <button key={id} className={category === id ? 'active' : ''} onClick={() => setCategory(id)}>{label}</button>)}</div>
     {visibleProjects.length ? <div className="bookmark-grid">{visibleProjects.map(project => <SavedProjectCard key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen}/>)}</div> : <div className="bookmarks-empty"><Bookmark/><h2>No saved projects yet</h2><p>Bookmark a project from the dashboard and it will appear here.</p><button onClick={onBrowseProjects}>Browse Projects</button></div>}
   </section>;
