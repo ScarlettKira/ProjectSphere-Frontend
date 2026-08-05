@@ -6,6 +6,7 @@ import BookmarksView from '../components/BookmarksView.jsx';
 import SettingsView from '../components/SettingsView.jsx';
 import HistoryView from '../components/HistoryView.jsx';
 import ProjectDetailView from '../components/ProjectDetailView.jsx';
+import UploadProjectView from '../components/UploadProjectView.jsx';
 import logo from '../assets/logo.png';
 import nebula from '../assets/nebula-ui.png';
 import eco from '../assets/eco-predictor.png';
@@ -69,10 +70,11 @@ export default function Dashboard() {
   if (active === 'bookmarks') content = <BookmarksView projects={projects} onLike={onLike} onBookmark={onBookmark} onOpen={setSelectedProjectId} onBrowseProjects={() => setActive('projects')} query={bookmarkQuery}/>;
   if (active === 'settings') content = <SettingsView/>;
   if (active === 'history') content = <HistoryView filter={historyFilter} setFilter={setHistoryFilter}/>;
+  if (active === 'upload') content = <UploadProjectView onCancel={() => setActive('dashboard')} onUpload={project => { setProjects(items => [...items, { ...project, id: Date.now(), author: 'John John', initials: 'JO', image: project.image || nebula }]); setActive('projects'); }}/>;
   const selectedProject = projects.find(project => project.id === selectedProjectId);
-  if (selectedProject) content = <ProjectDetailView project={selectedProject} onLike={onLike} onBookmark={onBookmark}/>;
+  if (selectedProject) content = <ProjectDetailView project={selectedProject} onLike={onLike} onBookmark={onBookmark} onBack={() => setSelectedProjectId(null)}/>;
 
-  const specialMode = active === 'settings' ? 'settings-mode' : active === 'history' ? 'history-mode' : active === 'bookmarks' ? 'bookmarks-mode' : selectedProject ? 'detail-mode' : '';
+  const specialMode = active === 'settings' ? 'settings-mode' : active === 'upload' ? 'upload-mode' : active === 'history' ? 'history-mode' : active === 'bookmarks' ? 'bookmarks-mode' : selectedProject ? 'detail-mode' : '';
   const navigate = page => { setSelectedProjectId(null); setActive(page); };
   return <div className={`dash-page ${specialMode}`}><Topbar search={search} setSearch={setSearch} active={active} historyFilter={historyFilter} setHistoryFilter={setHistoryFilter} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={navigate}/><main className="dash-main">{content}</main></div></div>;
 }

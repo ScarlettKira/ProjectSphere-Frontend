@@ -1,9 +1,10 @@
-import { Bookmark, CalendarDays, ExternalLink, Heart, Images, Link as LinkIcon } from 'lucide-react';
+import { ArrowLeft, Bookmark, CalendarDays, ExternalLink, Heart, Images, Link as LinkIcon } from 'lucide-react';
 import eco from '../assets/eco-predictor.png';
 import drone from '../assets/aero-drone.png';
 
-export default function ProjectDetailView({ project, onLike, onBookmark }) {
+export default function ProjectDetailView({ project, onLike, onBookmark, onBack }) {
   return <section className="project-detail-view">
+    <button className="detail-back" type="button" onClick={onBack} aria-label="Back to projects"><ArrowLeft/></button>
     <article className="detail-hero">
       <img src={project.image} alt={project.title}/>
       <div className="detail-hero-copy"><div className="detail-meta"><span>{project.tags[0]}</span><time><CalendarDays/> May 2024</time></div><h1>{project.title}</h1><p>{project.description}</p><div className="detail-actions"><button className="like" onClick={() => onLike(project.id)} aria-label="Like project"><Heart fill={project.liked ? 'currentColor' : 'white'}/></button><button className={project.bookmarked ? 'saved' : ''} onClick={() => onBookmark(project.id)} aria-label="Bookmark project"><Bookmark fill={project.bookmarked ? 'currentColor' : 'none'}/></button></div></div>
