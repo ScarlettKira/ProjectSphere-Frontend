@@ -19,7 +19,7 @@ export default function Home({ setToast }) {
       <main id="top">
         <Hero onExplore={() => scrollTo('projects')} />
         <Trending setToast={setToast} />
-        <CTA setToast={setToast} />
+        <CTA />
       </main>
       <Footer />
     </>

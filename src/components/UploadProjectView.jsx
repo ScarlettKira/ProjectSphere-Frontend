@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, Bold, CloudUpload, Italic, Link, List, Plus, Search, Trash2, Underline } from 'lucide-react';
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpDown, Bold, Check, ChevronDown, CloudUpload, IndentDecrease, IndentIncrease, Italic, Link, List, Minus, Plus, Redo2, Search, Strikethrough, Trash2, Underline, Undo2 } from 'lucide-react';
 
 const initialMembers = [
-  { id: 1, name: 'Sarah', email: 'example@mail.com', role: 'Developer' },
-  { id: 2, name: 'Sarah', email: 'example@mail.com', role: 'UI Designer' },
+  { id: 1, name: 'Sarah', email: 'roll_number@miit.edu.mm', role: 'Developer' },
+  { id: 2, name: 'Sarah', email: 'roll_number@miit.edu.mm', role: 'UI Designer' },
 ];
 
 export default function UploadProjectView({ onCancel, onUpload }) {
@@ -15,6 +15,13 @@ export default function UploadProjectView({ onCancel, onUpload }) {
   const [members, setMembers] = useState(initialMembers);
   const [memberQuery, setMemberQuery] = useState('');
   const galleryInput = useRef(null);
+  const descriptionEditor = useRef(null);
+  const descriptionSelection = useRef(null);
+  const [activeFormats, setActiveFormats] = useState([]);
+  const [descriptionFontLevel, setDescriptionFontLevel] = useState(3);
+  const [showBulletStyles, setShowBulletStyles] = useState(false);
+  const [showLineSpacing, setShowLineSpacing] = useState(false);
+  const [descriptionLineSpacing, setDescriptionLineSpacing] = useState('1');
   const update = event => setForm(current => ({ ...current, [event.target.name]: event.target.value }));
   const addTag = () => {
     const value = tag.trim();
@@ -28,6 +35,91 @@ export default function UploadProjectView({ onCancel, onUpload }) {
     setMemberQuery('');
   };
   const chooseGallery = event => setGallery(current => [...current, ...Array.from(event.target.files).slice(0, 5 - current.length)]);
+  const syncDescription = () => setForm(current => ({ ...current, description: descriptionEditor.current?.innerText || '' }));
+  const refreshFormats = () => {
+    const formats = ['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList', 'justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'];
+    setActiveFormats(formats.filter(command => document.queryCommandState(command)));
+    const level = Number.parseInt(document.queryCommandValue('fontSize'), 10);
+    if (level >= 1 && level <= 7) setDescriptionFontLevel(level);
+  };
+  const formatDescription = (command, value = null) => {
+    descriptionEditor.current?.focus();
+    document.execCommand(command, false, value);
+    syncDescription();
+    refreshFormats();
+  };
+  const rememberDescriptionSelection = () => {
+    const selection = window.getSelection();
+    if (selection?.rangeCount && descriptionEditor.current?.contains(selection.anchorNode)) descriptionSelection.current = selection.getRangeAt(0).cloneRange();
+  };
+  const formatDescriptionColor = (command, value) => {
+    const selection = window.getSelection();
+    if (descriptionSelection.current && selection) {
+      selection.removeAllRanges();
+      selection.addRange(descriptionSelection.current);
+    }
+    formatDescription(command, value);
+  };
+  const getCurrentDescriptionBlock = () => {
+    const selection = window.getSelection();
+    let block = selection?.anchorNode?.nodeType === Node.TEXT_NODE ? selection.anchorNode.parentElement : selection?.anchorNode;
+    if (!descriptionEditor.current?.contains(block)) block = descriptionEditor.current;
+    while (block?.parentElement !== descriptionEditor.current && block !== descriptionEditor.current) block = block.parentElement;
+    return block;
+  };
+  const applyDescriptionLineSpacing = spacing => {
+    const selection = window.getSelection();
+    if (descriptionSelection.current && selection) {
+      selection.removeAllRanges();
+      selection.addRange(descriptionSelection.current);
+    }
+    const block = getCurrentDescriptionBlock();
+    if (block) block.style.lineHeight = spacing;
+    setDescriptionLineSpacing(spacing);
+    setShowLineSpacing(false);
+    syncDescription();
+  };
+  const changeDescriptionFontSize = direction => {
+    descriptionEditor.current?.focus();
+    const queriedLevel = Number.parseInt(document.queryCommandValue('fontSize'), 10);
+    const currentLevel = queriedLevel >= 1 && queriedLevel <= 7 ? queriedLevel : descriptionFontLevel;
+    const nextLevel = Math.min(7, Math.max(1, currentLevel + direction));
+    document.execCommand('fontSize', false, String(nextLevel));
+    setDescriptionFontLevel(nextLevel);
+    syncDescription();
+  };
+  const toggleDescriptionItalic = () => {
+    descriptionEditor.current?.focus();
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand('italic', false, null);
+    syncDescription();
+    refreshFormats();
+  };
+  const applyBulletStyle = (type, ordered = false) => {
+    const selection = window.getSelection();
+    if (descriptionSelection.current && selection) {
+      selection.removeAllRanges();
+      selection.addRange(descriptionSelection.current);
+    }
+    descriptionEditor.current?.focus();
+    document.execCommand(ordered ? 'insertOrderedList' : 'insertUnorderedList', false, null);
+    let node = selection?.anchorNode?.nodeType === Node.TEXT_NODE ? selection.anchorNode.parentElement : selection?.anchorNode;
+    while (node && node !== descriptionEditor.current && !['UL', 'OL'].includes(node.tagName)) node = node.parentElement;
+    if (node && node !== descriptionEditor.current) node.style.listStyleType = type;
+    setShowBulletStyles(false);
+    syncDescription();
+    refreshFormats();
+  };
+  const addDescriptionLink = () => {
+    const url = window.prompt('Enter the link URL');
+    if (url) formatDescription('createLink', url);
+  };
+  const startDescriptionEditing = () => {
+    if (!descriptionEditor.current?.innerText.trim()) {
+      document.execCommand('removeFormat');
+      setActiveFormats([]);
+    } else refreshFormats();
+  };
   const submit = () => onUpload({
     title: form.title.trim() || 'Untitled Project',
     description: form.tagline.trim() || form.description.trim() || 'A newly uploaded student project.',
@@ -45,16 +137,53 @@ export default function UploadProjectView({ onCancel, onUpload }) {
       {step === 1 && <>
         <UploadField label="Project Title"><input name="title" value={form.title} onChange={update} placeholder="e.g., Project Sphere"/></UploadField>
         <UploadField label="Tagline"><input name="tagline" value={form.tagline} onChange={update} placeholder="A brief one-sentence summary"/></UploadField>
-        <UploadField label="Description"><div className="upload-editor"><div className="editor-tools"><button><Bold/></button><button><Italic/></button><button><Underline/></button><button><Link/></button><button><List/></button><button><AlignLeft/></button><button><AlignCenter/></button><button><AlignRight/></button></div><textarea name="description" value={form.description} onChange={update} placeholder="Describe about your project..."/></div></UploadField>
+        <UploadField label="Description"><div className="upload-editor"><div className="editor-tools" role="toolbar" aria-label="Description formatting">
+          <button type="button" aria-label="Undo" onMouseDown={event => event.preventDefault()} onClick={() => formatDescription('undo')}><Undo2/></button>
+          <button type="button" aria-label="Redo" onMouseDown={event => event.preventDefault()} onClick={() => formatDescription('redo')}><Redo2/></button>
+          <span className="editor-size" aria-label="Text size"><button type="button" aria-label="Decrease text size" disabled={descriptionFontLevel === 1} onMouseDown={event => event.preventDefault()} onClick={() => changeDescriptionFontSize(-1)}><Minus/></button><small>{[10, 13, 16, 18, 24, 32, 48][descriptionFontLevel - 1]}</small><button type="button" aria-label="Increase text size" disabled={descriptionFontLevel === 7} onMouseDown={event => event.preventDefault()} onClick={() => changeDescriptionFontSize(1)}><Plus/></button></span>
+          <FormatButton label="Bold" command="bold" activeFormats={activeFormats} onFormat={formatDescription}><Bold/></FormatButton>
+          <button type="button" title="Italic" aria-label="Italic" aria-pressed={activeFormats.includes('italic')} className={activeFormats.includes('italic') ? 'active' : ''} onMouseDown={event => event.preventDefault()} onClick={toggleDescriptionItalic}><Italic/></button>
+          <FormatButton label="Underline" command="underline" activeFormats={activeFormats} onFormat={formatDescription}><Underline/></FormatButton>
+          <FormatButton label="Strikethrough" command="strikeThrough" activeFormats={activeFormats} onFormat={formatDescription}><Strikethrough/></FormatButton>
+          <label className="editor-color" title="Highlight color" onMouseDown={rememberDescriptionSelection}><input type="color" defaultValue="#377cf6" onChange={event => formatDescriptionColor('hiliteColor', event.target.value)}/><i/><ChevronDown/></label>
+          <label className="editor-text-color" title="Text color" onMouseDown={rememberDescriptionSelection}><input type="color" defaultValue="#62646d" onChange={event => formatDescriptionColor('foreColor', event.target.value)}/><span>A</span></label>
+          <button type="button" aria-label="Add link" onMouseDown={event => event.preventDefault()} onClick={addDescriptionLink}><Link/></button>
+          <span className="bullet-picker"><button type="button" title="Bullet styles" aria-label="Choose bullet style" aria-expanded={showBulletStyles} className={activeFormats.includes('insertUnorderedList') || activeFormats.includes('insertOrderedList') ? 'active' : ''} onMouseDown={event => { event.preventDefault(); rememberDescriptionSelection(); }} onClick={() => setShowBulletStyles(current => !current)}><List/><ChevronDown/></button>{showBulletStyles && <span className="bullet-menu" role="menu"><strong>Bullet Library</strong><span className="bullet-library">
+            {[['disc', false, 'Filled bullets'], ['circle', false, 'Hollow bullets'], ['square', false, 'Square bullets'], ['decimal', true, 'Numbered list'], ['lower-alpha', true, 'Lettered list'], ['upper-roman', true, 'Roman numeral list']].map(([type, ordered, label]) => <button key={type} type="button" role="menuitem" title={label} aria-label={label} onMouseDown={event => event.preventDefault()} onClick={() => applyBulletStyle(type, ordered)}><span className={`bullet-preview ${type}`} aria-hidden="true"><i/><i/><i/></span></button>)}
+          </span></span>}</span>
+          <FormatButton label="Align left" command="justifyLeft" activeFormats={activeFormats} onFormat={formatDescription}><AlignLeft/></FormatButton>
+          <FormatButton label="Align center" command="justifyCenter" activeFormats={activeFormats} onFormat={formatDescription}><AlignCenter/></FormatButton>
+          <FormatButton label="Align right" command="justifyRight" activeFormats={activeFormats} onFormat={formatDescription}><AlignRight/></FormatButton>
+          <FormatButton label="Justify" command="justifyFull" activeFormats={activeFormats} onFormat={formatDescription}><AlignJustify/></FormatButton>
+          <span className="line-spacing-picker"><button type="button" title="Line and paragraph spacing" aria-label="Line and paragraph spacing" aria-expanded={showLineSpacing} className={`line-spacing-button ${descriptionLineSpacing !== '1' ? 'active' : ''}`} onMouseDown={event => { event.preventDefault(); rememberDescriptionSelection(); }} onClick={() => setShowLineSpacing(current => !current)}><span className="line-spacing-icon"><ArrowUpDown/><AlignJustify/></span><ChevronDown/></button>{showLineSpacing && <span className="line-spacing-menu" role="menu">
+            {['1', '1.15', '1.5', '2', '2.5', '3'].map(spacing => <button key={spacing} type="button" role="menuitemradio" aria-checked={descriptionLineSpacing === spacing} onMouseDown={event => event.preventDefault()} onClick={() => applyDescriptionLineSpacing(spacing)}><span>{descriptionLineSpacing === spacing && <Check/>}</span>{spacing}</button>)}
+          </span>}</span>
+          <button type="button" aria-label="Decrease indent" onMouseDown={event => event.preventDefault()} onClick={() => formatDescription('outdent')}><IndentDecrease/></button>
+          <button type="button" aria-label="Increase indent" onMouseDown={event => event.preventDefault()} onClick={() => formatDescription('indent')}><IndentIncrease/></button>
+        </div><div ref={descriptionEditor} className="description-editor" contentEditable role="textbox" aria-label="Project description" aria-multiline="true" data-placeholder="Describe about your project..." onFocus={startDescriptionEditing} onInput={syncDescription} onKeyUp={refreshFormats} onMouseUp={refreshFormats}/></div></UploadField>
       </>}
       {step === 2 && <>
-        <UploadField label="Category"><select name="category" value={form.category} onChange={update}><option value="">Select a category</option><option>UI/UX</option><option>Web Development</option><option>Data Science</option><option>Engineering</option><option>AI &amp; ML</option></select></UploadField>
+        <UploadField label="Category"><select name="category" value={form.category} onChange={update}>
+          <option value="">Select a category</option>
+          <optgroup label="Software Development">
+            <option>Web Development</option><option>Frontend Development</option><option>Backend Development</option><option>Full-Stack Development</option><option>Mobile App Development</option><option>Desktop Application Development</option><option>Game Development</option><option>Software Engineering</option><option>API Development</option>
+          </optgroup>
+          <optgroup label="Data and Artificial Intelligence">
+            <option>Artificial Intelligence</option><option>Machine Learning</option><option>Deep Learning</option><option>Data Science</option><option>Data Analytics</option><option>Big Data</option><option>Natural Language Processing</option><option>Computer Vision</option><option>Robotics</option>
+          </optgroup>
+          <optgroup label="Infrastructure and Security">
+            <option>Cloud Computing</option><option>DevOps</option><option>Cybersecurity</option><option>Network Engineering</option><option>Database Management</option><option>System Administration</option><option>Internet of Things (IoT)</option><option>Embedded Systems</option><option>Blockchain</option>
+          </optgroup>
+          <optgroup label="Design and Emerging Technology">
+            <option>UI/UX Design</option><option>Human-Computer Interaction</option><option>AR/VR Development</option><option>Quantum Computing</option><option>Information Systems</option><option>IT Support and Services</option><option>Research and Innovation</option>
+          </optgroup>
+        </select></UploadField>
         <UploadField label="Project Thumbnail"><label className="upload-dropzone"><input type="file" accept="image/*" onChange={event => setThumbnail(event.target.files[0] || null)}/>{thumbnail ? <img src={URL.createObjectURL(thumbnail)} alt="Selected project thumbnail"/> : <><CloudUpload/><span>Select a photo or drag and drop here...</span></>}</label></UploadField>
         <UploadField label="Tech Stack/Tags"><div className="tag-input"><input value={tag} onChange={event => setTag(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTag(); } }} placeholder="e.g., HTML, Javascript, Java"/><button type="button" onClick={addTag} aria-label="Add tag"><Plus/></button></div><div className="upload-tags">{form.tags.map(item => <button type="button" key={item} onClick={() => setForm(current => ({ ...current, tags: current.tags.filter(tagItem => tagItem !== item) }))}>{item} ×</button>)}</div></UploadField>
       </>}
       {step === 3 && <>
         <h2>Project Members</h2>
-        <UploadField label="Find members by Username"><label className="member-search"><Search/><input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} onKeyDown={addMember} placeholder="e.g., example@mail.com"/></label></UploadField>
+        <UploadField label="Find members by Username"><label className="member-search"><Search/><input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} onKeyDown={addMember} placeholder="E.g,roll_number@miit.edu.mm"/></label></UploadField>
         <div className="active-members"><span>Active Members</span>{members.map(member => <article key={member.id}><b>{member.name.slice(0, 2).toUpperCase()}</b><div><strong>{member.name}</strong><small>{member.email}</small></div><select value={member.role} onChange={event => setMembers(current => current.map(item => item.id === member.id ? { ...item, role: event.target.value } : item))}><option>Developer</option><option>UI Designer</option><option>Project Lead</option></select><button type="button" onClick={() => setMembers(current => current.filter(item => item.id !== member.id))} aria-label={`Remove ${member.name}`}><Trash2/></button></article>)}</div>
       </>}
       {step === 4 && <>
@@ -70,5 +199,10 @@ export default function UploadProjectView({ onCancel, onUpload }) {
 }
 
 function UploadField({ label, children }) {
-  return <label className="upload-field"><span>{label}</span>{children}</label>;
+  return <div className="upload-field"><span>{label}</span>{children}</div>;
+}
+
+function FormatButton({ label, command, activeFormats, onFormat, children }) {
+  const active = activeFormats.includes(command);
+  return <button type="button" title={label} aria-label={label} aria-pressed={active} className={active ? 'active' : ''} onMouseDown={event => event.preventDefault()} onClick={() => onFormat(command)}>{children}</button>;
 }

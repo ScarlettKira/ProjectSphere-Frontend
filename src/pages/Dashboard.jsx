@@ -7,6 +7,7 @@ import SettingsView from '../components/SettingsView.jsx';
 import HistoryView from '../components/HistoryView.jsx';
 import ProjectDetailView from '../components/ProjectDetailView.jsx';
 import UploadProjectView from '../components/UploadProjectView.jsx';
+import ProfileView, { initialProfile } from '../components/ProfileView.jsx';
 import logo from '../assets/logo.png';
 import nebula from '../assets/nebula-ui.png';
 import eco from '../assets/eco-predictor.png';
@@ -27,11 +28,13 @@ const recent = [
 
 const historyFilters = ['All', 'AI', 'Web Development', 'UI/UX', 'Robotics'];
 
-function Topbar({ search, setSearch, active, historyFilter, setHistoryFilter, bookmarkQuery, setBookmarkQuery }) {
+function Topbar({ search, setSearch, active, historyFilter, setHistoryFilter, bookmarkQuery, setBookmarkQuery, onProfile, onNavigate, profile }) {
   let center = <label className="dash-search"><Search size={20}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search for Projects, Users, or Tags..."/></label>;
   if (active === 'history') center = <div className="history-topbar-center"><h1>Watch History</h1><div className="history-filters" aria-label="Filter history by category">{historyFilters.map(item => <button key={item} className={historyFilter === item ? 'active' : ''} onClick={() => setHistoryFilter(item)}>{item}</button>)}</div></div>;
   if (active === 'bookmarks') center = <div className="bookmarks-topbar-center"><div><h1>My Bookmarks</h1><p>Here is the collection of cosmic innovations &amp; academic breakthroughs...</p></div><label><Search size={18}/><input type="search" value={bookmarkQuery} onChange={event => setBookmarkQuery(event.target.value)} placeholder="Search saved projects..."/></label></div>;
-  return <header className="dash-topbar"><div className="dash-brand"><img src={logo} alt="Project Sphere"/><div><small>PROJECT</small><strong>SPHERE</strong></div></div>{center}<div className="dash-user"><button className="bell" aria-label="Notifications"><Bell size={20}/><i/></button><span className="vline"/><b className="avatar">JO</b><div><strong>John John</strong><small>Computer Science</small></div><ChevronDown size={18}/></div></header>;
+  if (active === 'profile') center = <nav className="profile-top-nav" aria-label="Profile navigation">{['dashboard', 'projects', 'bookmarks', 'history'].map(page => <button key={page} onClick={() => onNavigate(page)}>{page[0].toUpperCase() + page.slice(1)}</button>)}</nav>;
+  const initials = profile.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
+  return <header className="dash-topbar"><div className="dash-brand"><img src={logo} alt="Project Sphere"/><div><small>PROJECT</small><strong>SPHERE</strong></div></div>{center}<div className="dash-user"><button className="bell" aria-label="Notifications"><Bell size={20}/><i/></button><span className="vline"/><button type="button" className="dash-profile-trigger" onClick={onProfile} aria-label={`Open ${profile.name}'s profile`}><b className="avatar">{profile.avatar ? <img src={profile.avatar} alt=""/> : initials}</b><span><strong>{profile.name}</strong><small>{profile.department}</small></span><ChevronDown size={18}/></button></div></header>;
 }
 
 function Stat({ kind, badge, label, value }) {
@@ -48,6 +51,7 @@ function DashboardOverview({ projects, search, onLike, onBookmark, onOpen }) {
 
 export default function Dashboard() {
   const [active, setActive] = useState('dashboard');
+  const [profile, setProfile] = useState(initialProfile);
   const [search, setSearch] = useState('');
   const [historyFilter, setHistoryFilter] = useState('All');
   const [bookmarkQuery, setBookmarkQuery] = useState('');
@@ -71,10 +75,11 @@ export default function Dashboard() {
   if (active === 'settings') content = <SettingsView/>;
   if (active === 'history') content = <HistoryView filter={historyFilter} setFilter={setHistoryFilter}/>;
   if (active === 'upload') content = <UploadProjectView onCancel={() => setActive('dashboard')} onUpload={project => { setProjects(items => [...items, { ...project, id: Date.now(), author: 'John John', initials: 'JO', image: project.image || nebula }]); setActive('projects'); }}/>;
+  if (active === 'profile') content = <ProfileView projects={projects} profile={profile} onProfileChange={setProfile} onEditProject={(id, changes) => setProjects(items => items.map(project => project.id === id ? { ...project, ...changes } : project))} onDeleteProject={id => setProjects(items => items.filter(project => project.id !== id))}/>;
   const selectedProject = projects.find(project => project.id === selectedProjectId);
   if (selectedProject) content = <ProjectDetailView project={selectedProject} onLike={onLike} onBookmark={onBookmark} onBack={() => setSelectedProjectId(null)}/>;
 
-  const specialMode = active === 'settings' ? 'settings-mode' : active === 'upload' ? 'upload-mode' : active === 'history' ? 'history-mode' : active === 'bookmarks' ? 'bookmarks-mode' : selectedProject ? 'detail-mode' : '';
+  const specialMode = active === 'settings' ? 'settings-mode' : active === 'upload' ? 'upload-mode' : active === 'history' ? 'history-mode' : active === 'bookmarks' ? 'bookmarks-mode' : active === 'profile' ? 'profile-mode' : selectedProject ? 'detail-mode' : '';
   const navigate = page => { setSelectedProjectId(null); setActive(page); };
-  return <div className={`dash-page ${specialMode}`}><Topbar search={search} setSearch={setSearch} active={active} historyFilter={historyFilter} setHistoryFilter={setHistoryFilter} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={navigate}/><main className="dash-main">{content}</main></div></div>;
+  return <div className={`dash-page ${specialMode}`}><Topbar search={search} setSearch={setSearch} active={active} historyFilter={historyFilter} setHistoryFilter={setHistoryFilter} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery} onProfile={() => navigate('profile')} onNavigate={navigate} profile={profile}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={navigate}/><main className="dash-main">{content}</main></div></div>;
 }
