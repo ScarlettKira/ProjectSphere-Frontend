@@ -23,14 +23,12 @@ export default function LoginForm({ onLogin }) {
   const handleLogin = async (event) => {
   event.preventDefault();
 
-  console.log("Login form submitted");
-  console.log("Username:", username);
-  console.log("Password length:", password.length);
-
   const cleanUsername = username.trim();
 
   if (!cleanUsername || !password) {
-    setMessage("Please enter your username/email and password.");
+    setMessage(
+      "Please enter your username/email and password."
+    );
     return;
   }
 
@@ -43,28 +41,23 @@ export default function LoginForm({ onLogin }) {
     formData.append("username", cleanUsername);
     formData.append("password", password);
 
-    console.log("Sending username:", cleanUsername);
-    console.log("Password length:", password.length);
-
     const response = await fetch(LOGIN_API, {
       method: "POST",
 
       headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Type":
+          "application/x-www-form-urlencoded",
       },
 
       body: formData.toString(),
+
+      // Important if PHP uses $_SESSION
       credentials: "include",
     });
 
     const responseText = await response.text();
 
     console.log("HTTP status:", response.status);
-    console.log("HTTP status text:", response.statusText);
-    console.log(
-      "Content-Type:",
-      response.headers.get("content-type")
-    );
     console.log("Backend response:", responseText);
 
     if (!responseText.trim()) {
@@ -79,22 +72,28 @@ export default function LoginForm({ onLogin }) {
       data = JSON.parse(responseText);
     } catch {
       throw new Error(
-        `The backend returned invalid JSON: ${responseText}`
+        `Backend returned invalid JSON: ${responseText}`
       );
     }
 
+    // Backend rejected login
     if (!response.ok || !data.success) {
       throw new Error(
-        data.message || "Invalid username/email or password."
+        data.message ||
+          "Invalid username/email or password."
       );
     }
 
+    // Backend accepted login
     if (data.user) {
-      localStorage.setItem(
-        "projectSphereUser",
-        JSON.stringify(data.user)
-      );
-    }
+    // User is doing a real login now
+    localStorage.removeItem("projectSphereGuest");
+
+    localStorage.setItem(
+      "projectSphereUser",
+      JSON.stringify(data.user)
+    );
+  }
 
     const successMessage =
       data.message || "Login successful.";
@@ -103,7 +102,10 @@ export default function LoginForm({ onLogin }) {
 
     onLogin?.(successMessage, data.user);
 
-    navigate("/dashboard");
+    // Redirect after successful backend authentication
+    navigate("/dashboard", {
+      replace: true,
+    });
   } catch (error) {
     console.error("Login error:", error);
 
@@ -119,16 +121,24 @@ export default function LoginForm({ onLogin }) {
 };
 
   const handleGuestLogin = () => {
-    const guestMessage = "You are browsing as a guest.";
+  const guestMessage = "You are browsing as a guest.";
 
-    if (onLogin) {
-      onLogin(guestMessage, {
-        role: "guest",
-      });
-    }
+  // Remove previous logged-in user's frontend data
+  localStorage.removeItem("projectSphereUser");
 
-    navigate("/dashboard");
-  };
+  // Explicitly mark this dashboard session as guest
+  localStorage.setItem("projectSphereGuest", "true");
+
+  onLogin?.(guestMessage, {
+    username: "Guest",
+    name: "Guest User",
+    role: "guest",
+  });
+
+  navigate("/dashboard", {
+    replace: true,
+  });
+};
 
   return (
     <section className="login-panel">
@@ -268,4 +278,4 @@ export default function LoginForm({ onLogin }) {
   );
 }
 
-}
+

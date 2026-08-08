@@ -19,8 +19,74 @@ const recent = [
   { id: 2, title: 'Neural Network Data Visualizer', description: 'Designing a mobile application to track and encourage...', icon: MonitorSmartphone, tone: 'pink' },
 ];
 
-function Topbar({ search, setSearch }) {
-  return <header className="dash-topbar"><div className="dash-brand"><img src={logo} alt="Project Sphere"/><div><small>PROJECT</small><strong>SPHERE</strong></div></div><label className="dash-search"><Search size={20}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search for Projects, Users, or Tags..."/></label><div className="dash-user"><button className="bell" aria-label="Notifications"><Bell size={20}/><i/></button><span className="vline"/><b className="avatar">JO</b><div><strong>John John</strong><small>Computer Science</small></div><ChevronDown size={18}/></div></header>;
+function getLoggedInUser() {
+  try {
+    const savedUser = localStorage.getItem('projectSphereUser');
+
+    if (!savedUser) {
+      return {
+        username: 'Guest',
+        name: 'Guest User',
+        role: 'guest',
+      };
+    }
+
+    return JSON.parse(savedUser);
+  } catch (error) {
+    console.error('Unable to read logged-in user:', error);
+
+    return {
+      username: 'Guest',
+      name: 'Guest User',
+      role: 'guest',
+    };
+  }
+}
+
+function getDisplayName(user) {
+  return (
+    user?.full_name ||
+    user?.fullname ||
+    user?.name ||
+    user?.username ||
+    user?.email ||
+    'Guest User'
+  );
+}
+
+function getUserSubtitle(user) {
+  return (
+    user?.department ||
+    user?.major ||
+    user?.course ||
+    user?.program ||
+    user?.role ||
+    'Student'
+  );
+}
+
+function getInitials(user) {
+  const displayName = getDisplayName(user).trim();
+
+  if (!displayName) {
+    return 'GU';
+  }
+
+  const parts = displayName.split(/\s+/).filter(Boolean);
+
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function Topbar({ search, setSearch, user }) {
+  const displayName = getDisplayName(user);
+  const subtitle = getUserSubtitle(user);
+  const initials = getInitials(user);
+
+  return <header className="dash-topbar"><div className="dash-brand"><img src={logo} alt="Project Sphere"/><div><small>PROJECT</small><strong>SPHERE</strong></div></div><label className="dash-search"><Search size={20}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search for Projects, Users, or Tags..."/></label><div className="dash-user"><button className="bell" aria-label="Notifications"><Bell size={20}/><i/></button><span className="vline"/><b className="avatar">{initials}</b><div><strong>{displayName}</strong><small>{subtitle}</small></div><ChevronDown size={18}/></div></header>;
 }
 
 function Stat({ kind, badge, label, value }) {
@@ -31,18 +97,25 @@ function Card({ project, onLike, onBookmark }) {
   return <article className="dash-card"><div className="card-img"><img src={project.image} alt={project.title}/><button aria-label="Toggle bookmark" onClick={() => onBookmark(project.id)}>{project.bookmarked ? <BookmarkCheck/> : <Bookmark/>}</button></div><div className="card-body"><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label="Toggle like" onClick={() => onLike(project.id)}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div></article>;
 }
 
-function DashboardOverview({ projects, search, onLike, onBookmark }) {
-  return <><section className="welcome"><h1>Welcome back, <span>John John!</span></h1><p>Here is an overview of your academic journey and project impact.</p></section><section className="stats"><Stat kind="projects" badge="+2 this month" label="Total Projects" value="30"/><Stat kind="likes" badge="+450 this week" label="Total Likes" value="3.4k"/><Stat kind="weekly" badge="↗ 7 Projects" label="The Projects of the Week" value="Explore"/></section><section className="dash-section"><div className="section-head"><h2>Trending Projects</h2><button>View all <span>→</span></button></div><div className="cards">{projects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark}/>)}</div>{!projects.length && <p className="empty">No projects match “{search}”.</p>}</section><section className="dash-section recent"><div className="section-head"><h2><Clock3/> Recently Uploaded Projects</h2><button>View all <span>→</span></button></div><div className="recent-head"><span>Projects</span><span>Category</span><span>Uploaded By</span><span>Date</span><span>Action</span></div>{recent.map(item => { const Icon = item.icon; return <article className="recent-row" key={item.id}><div className={`recent-icon ${item.tone}`}><Icon/></div><div><h3>{item.title}</h3><p>{item.description}</p></div><div className="chips"><span>AI &amp; ML</span><span>Final Year</span></div><div className="people"><b>JJ</b><b>AL</b></div><time>1.1.2026</time><button aria-label="More options"><Menu/></button></article>; })}</section></>;
+function DashboardOverview({ projects, search, onLike, onBookmark, user }) {
+  const displayName = getDisplayName(user);
+
+  return <><section className="welcome"><h1>Welcome back, <span>{displayName}!</span></h1><p>Here is an overview of your academic journey and project impact.</p></section><section className="stats"><Stat kind="projects" badge="+2 this month" label="Total Projects" value="30"/><Stat kind="likes" badge="+450 this week" label="Total Likes" value="3.4k"/><Stat kind="weekly" badge="↗ 7 Projects" label="The Projects of the Week" value="Explore"/></section><section className="dash-section"><div className="section-head"><h2>Trending Projects</h2><button>View all <span>→</span></button></div><div className="cards">{projects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark}/>)}</div>{!projects.length && <p className="empty">No projects match “{search}”.</p>}</section><section className="dash-section recent"><div className="section-head"><h2><Clock3/> Recently Uploaded Projects</h2><button>View all <span>→</span></button></div><div className="recent-head"><span>Projects</span><span>Category</span><span>Uploaded By</span><span>Date</span><span>Action</span></div>{recent.map(item => { const Icon = item.icon; return <article className="recent-row" key={item.id}><div className={`recent-icon ${item.tone}`}><Icon/></div><div><h3>{item.title}</h3><p>{item.description}</p></div><div className="chips"><span>AI &amp; ML</span><span>Final Year</span></div><div className="people"><b>JJ</b><b>AL</b></div><time>1.1.2026</time><button aria-label="More options"><Menu/></button></article>; })}</section></>;
 }
 
 export default function Dashboard() {
   const [active, setActive] = useState('dashboard');
   const [search, setSearch] = useState('');
   const [projects, setProjects] = useState(seedProjects);
+
+  // data.user returned by login.php is saved as "projectSphereUser"
+  // in LoginForm. Dashboard reads that backend-authenticated user here.
+  const [user] = useState(() => getLoggedInUser());
+
   const shown = useMemo(() => projects.filter(project => `${project.title} ${project.description} ${project.author} ${project.tags.join(' ')}`.toLowerCase().includes(search.toLowerCase().trim())), [projects, search]);
   const toggle = (id, key) => setProjects(items => items.map(project => project.id === id ? { ...project, [key]: !project[key] } : project));
   const onLike = id => toggle(id, 'liked');
   const onBookmark = id => toggle(id, 'bookmarked');
 
-  return <div className="dash-page"><Topbar search={search} setSearch={setSearch}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={setActive}/><main className="dash-main">{active === 'projects' ? <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark}/> : <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark}/>}</main></div></div>;
+  return <div className="dash-page"><Topbar search={search} setSearch={setSearch} user={user}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={setActive}/><main className="dash-main">{active === 'projects' ? <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark}/> : <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark} user={user}/>}</main></div></div>;
 }
