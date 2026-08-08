@@ -21,7 +21,7 @@ export default function DashboardSidebar({ active, onNavigate }) {
 
   return (
     <aside className="dash-sidebar">
-      <button className="upload-btn">
+      <button className={`upload-btn ${active === 'upload' ? 'active' : ''}`} onClick={() => onNavigate('upload')} aria-current={active === 'upload' ? 'page' : undefined}>
         <span>Upload Project</span>
         <b><Upload size={20}/></b>
       </button>
@@ -42,7 +42,11 @@ export default function DashboardSidebar({ active, onNavigate }) {
       </nav>
 
       <div className="side-bottom">
-        <button onClick={() => onNavigate('settings')}>
+        <button
+          className={active === 'settings' ? 'active' : ''}
+          aria-current={active === 'settings' ? 'page' : undefined}
+          onClick={() => onNavigate('settings')}
+        >
           <Settings size={23}/>
           Settings
         </button>

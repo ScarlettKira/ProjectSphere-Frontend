@@ -1,9 +1,9 @@
 .settings-layout {
   height: 100dvh;
   display: grid;
-  grid-template-columns: 309px minmax(0, 1fr);
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 48px;
-  padding: 61px 56px 24px 0;
+  padding: 60px 56px 24px 0;
   background: #ffffff;
   color: #111111;
   overflow: hidden;
@@ -12,7 +12,7 @@
 .dashboard-sidebar {
   display: flex;
   min-height: 0;
-  height: calc(100dvh - 61px);
+  height: calc(100dvh - 60px);
   margin-bottom: 0;
   flex-direction: column;
 }
@@ -22,8 +22,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 101px;
-  width: 285px;
+  height: 100px;
+  width: 284px;
   padding: 0;
   color: #090909;
 }
