@@ -1,12 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bell, Bookmark, BookmarkCheck, ChevronDown, Clock3, Folder, Heart, Menu, MonitorSmartphone, Rocket, Search } from 'lucide-react';
 import DashboardSidebar from '../components/DashboardSidebar.jsx';
 import ProjectsView from '../components/ProjectsView.jsx';
+import BookmarksView from '../components/BookmarksView.jsx';
+import SettingsView from '../components/SettingsView.jsx';
+import HistoryView from '../components/HistoryView.jsx';
+import ProjectDetailView from '../components/ProjectDetailView.jsx';
+import UploadProjectView from '../components/UploadProjectView.jsx';
 import logo from '../assets/logo.png';
 import nebula from '../assets/nebula-ui.png';
 import eco from '../assets/eco-predictor.png';
 import drone from '../assets/aero-drone.png';
 import '../dashboard.css';
+import '../dashboard-special-pages.css';
 
 const seedProjects = [
   { id: 1, title: 'Nebula UI Kit', tags: ['UI/UX', 'Senior Year'], description: 'A comprehensive design system focusing on spatial interfaces and glassmorphic experiences.', author: 'Alex Santos', initials: 'AS', image: nebula },
@@ -104,18 +110,244 @@ function DashboardOverview({ projects, search, onLike, onBookmark, user }) {
 }
 
 export default function Dashboard() {
-  const [active, setActive] = useState('dashboard');
-  const [search, setSearch] = useState('');
-  const [projects, setProjects] = useState(seedProjects);
+  const [active, setActive] = useState("dashboard");
+  const [search, setSearch] = useState("");
+  const [historyFilter, setHistoryFilter] = useState("All");
+  const [bookmarkQuery, setBookmarkQuery] = useState("");
 
-  // data.user returned by login.php is saved as "projectSphereUser"
-  // in LoginForm. Dashboard reads that backend-authenticated user here.
+  // Get logged-in backend user
   const [user] = useState(() => getLoggedInUser());
 
-  const shown = useMemo(() => projects.filter(project => `${project.title} ${project.description} ${project.author} ${project.tags.join(' ')}`.toLowerCase().includes(search.toLowerCase().trim())), [projects, search]);
-  const toggle = (id, key) => setProjects(items => items.map(project => project.id === id ? { ...project, [key]: !project[key] } : project));
-  const onLike = id => toggle(id, 'liked');
-  const onBookmark = id => toggle(id, 'bookmarked');
+  const [projects, setProjects] = useState(() => {
+    let savedIds = [];
 
-  return <div className="dash-page"><Topbar search={search} setSearch={setSearch} user={user}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={setActive}/><main className="dash-main">{active === 'projects' ? <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark}/> : <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark} user={user}/>}</main></div></div>;
+    try {
+      savedIds = JSON.parse(
+        localStorage.getItem("project-sphere-bookmarks") || "[]"
+      );
+    } catch {
+      savedIds = [];
+    }
+
+    return seedProjects.map((project) => ({
+      ...project,
+      bookmarked: savedIds.includes(project.id),
+    }));
+  });
+
+  const [selectedProjectId, setSelectedProjectId] =
+    useState(null);
+
+  // Search projects
+  const shown = useMemo(() => {
+    const query = search.toLowerCase().trim();
+
+    return projects.filter((project) =>
+      `${project.title}
+       ${project.description}
+       ${project.author}
+       ${project.tags.join(" ")}`
+        .toLowerCase()
+        .includes(query)
+    );
+  }, [projects, search]);
+
+  // Like / bookmark
+  const toggle = (id, key) => {
+    setProjects((items) =>
+      items.map((project) =>
+        project.id === id
+          ? {
+              ...project,
+              [key]: !project[key],
+            }
+          : project
+      )
+    );
+  };
+
+  const onLike = (id) => {
+    toggle(id, "liked");
+  };
+
+  const onBookmark = (id) => {
+    toggle(id, "bookmarked");
+  };
+
+  // Save bookmarks locally
+  useEffect(() => {
+    const bookmarkedIds = projects
+      .filter((project) => project.bookmarked)
+      .map((project) => project.id);
+
+    localStorage.setItem(
+      "project-sphere-bookmarks",
+      JSON.stringify(bookmarkedIds)
+    );
+  }, [projects]);
+
+  // Navigation
+  const navigate = (page) => {
+    setSelectedProjectId(null);
+    setActive(page);
+  };
+
+  // =========================
+  // PAGE CONTENT
+  // =========================
+
+  let content = (
+    <DashboardOverview
+      projects={shown}
+      search={search}
+      onLike={onLike}
+      onBookmark={onBookmark}
+      user={user}
+    />
+  );
+
+  // Projects
+  if (active === "projects") {
+    content = (
+      <ProjectsView
+        projects={shown}
+        onLike={onLike}
+        onBookmark={onBookmark}
+        onOpen={setSelectedProjectId}
+      />
+    );
+  }
+
+  // Bookmarks
+  if (active === "bookmarks") {
+    content = (
+      <BookmarksView
+        projects={projects}
+        onLike={onLike}
+        onBookmark={onBookmark}
+        onOpen={setSelectedProjectId}
+        onBrowseProjects={() => setActive("projects")}
+        query={bookmarkQuery}
+        setQuery={setBookmarkQuery}
+      />
+    );
+  }
+
+  // Settings
+  if (active === "settings") {
+    content = (
+      <SettingsView
+        user={user}
+      />
+    );
+  }
+
+  // History
+  if (active === "history") {
+    content = (
+      <HistoryView
+        projects={projects}
+        filter={historyFilter}
+        setFilter={setHistoryFilter}
+        onOpen={setSelectedProjectId}
+      />
+    );
+  }
+
+  // Upload project
+  if (active === "upload") {
+    content = (
+      <UploadProjectView
+        onCancel={() => setActive("dashboard")}
+        onUpload={(project) => {
+          // Use actual backend user instead of hard-coded John John
+          const username =
+            user?.full_name ||
+            user?.name ||
+            user?.username ||
+            "Guest User";
+
+          const initials = getInitials(username);
+
+          setProjects((items) => [
+            ...items,
+            {
+              ...project,
+              id: Date.now(),
+
+              author: username,
+
+              initials,
+
+              image: project.image || nebula,
+            },
+          ]);
+
+          setActive("projects");
+        }}
+      />
+    );
+  }
+
+  // =========================
+  // PROJECT DETAIL
+  // =========================
+
+  const selectedProject = projects.find(
+    (project) => project.id === selectedProjectId
+  );
+
+  if (selectedProject) {
+    content = (
+      <ProjectDetailView
+        project={selectedProject}
+        onLike={onLike}
+        onBookmark={onBookmark}
+        onBack={() => setSelectedProjectId(null)}
+      />
+    );
+  }
+
+  // =========================
+  // SPECIAL CSS MODES
+  // =========================
+
+  const specialMode =
+    active === "settings"
+      ? "settings-mode"
+      : active === "upload"
+      ? "upload-mode"
+      : active === "history"
+      ? "history-mode"
+      : active === "bookmarks"
+      ? "bookmarks-mode"
+      : selectedProject
+      ? "detail-mode"
+      : "";
+
+  // =========================
+  // RETURN
+  // =========================
+
+  return (
+    <div className={`dash-page ${specialMode}`}>
+      <Topbar
+        search={search}
+        setSearch={setSearch}
+        user={user}
+      />
+
+      <div className="dash-layout">
+        <DashboardSidebar
+          active={active}
+          onNavigate={navigate}
+          user={user}
+        />
+
+        <main className="dash-main">
+          {content}
+        </main>
+      </div>
+    </div>
+  );
 }
