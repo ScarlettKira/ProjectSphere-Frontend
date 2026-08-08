@@ -8,8 +8,11 @@ export const initialProfile = {
   department: 'Computer Science Engineering',
   email: '2024-miit-cse-034@miit.edu.mm',
   username: 'miit_cse_000',
+  classYear: '2024',
   birthday: '2005-07-03',
   phone: '(+95)9123456789',
+  address: 'Mandalay',
+  bio: '',
   avatar: '',
 };
 
@@ -50,7 +53,11 @@ export default function ProfileView({ projects, profile, onProfileChange, onEdit
       <div><span>Email</span><strong>{profile.email}</strong></div>
       <div><span>Username</span><strong>{profile.username}</strong></div>
       <div><span>Birthday</span><strong>{birthday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} ({age} years old)</strong></div>
+      <div><span>Class of Year</span><strong>{profile.classYear}</strong></div>
+      <div><span>Phone Number</span><strong>{profile.phone || 'Not provided'}</strong></div>
+      <div><span>Address</span><strong>{profile.address || 'Not provided'}</strong></div>
     </div>
+    {profile.bio && <div className="profile-bio"><span>About</span><p>{profile.bio}</p></div>}
 
     {editing && <EditProfileModal draft={draft} setDraft={setDraft} onSave={save} onClose={() => setEditing(false)}/>}
     <div className="profile-projects" aria-label="Profile projects">{profileProjects.map(project => <article key={project.id}>

@@ -16,9 +16,12 @@ export default function EditProfileModal({ draft, setDraft, onSave, onClose }) {
       <div className="edit-profile-fields">
         <label><span>Name</span><input required name="name" value={draft.name} onChange={update}/></label>
         <label><span>Email</span><input required type="email" name="email" value={draft.email} onChange={update}/></label>
-        <label><span>Username</span><input required name="username" value={draft.username} onChange={update}/></label>
+        <label><span>Class of Year</span><input required inputMode="numeric" name="classYear" value={draft.classYear || ''} onChange={update} placeholder="2024"/></label>
+        <label><span>Major</span><input required name="department" value={draft.department} onChange={update}/></label>
+        <label><span>Roll</span><input required name="rollNumber" value={draft.rollNumber} onChange={update}/></label>
         <label><span>Date Of Birth</span><input required type="date" name="birthday" value={draft.birthday} onChange={update}/></label>
-        <label><span>Phone Number</span><input type="tel" name="phone" value={draft.phone} onChange={update}/></label>
+        <label><span>Address</span><input name="address" value={draft.address || ''} onChange={update} placeholder="Your address"/></label>
+        <label><span>Description</span><textarea name="bio" value={draft.bio || ''} onChange={update} placeholder="About me..." rows="4"/></label>
       </div>
       <button type="submit" className="edit-profile-done">Done</button>
     </form>
