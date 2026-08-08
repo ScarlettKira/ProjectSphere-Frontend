@@ -56,16 +56,18 @@ if ($loginIdentifier === "" || $enteredPassword === "") {
 |--------------------------------------------------------------------------
 */
 
-$databaseHost = "localhost";
+$databaseHost = "127.0.0.1";
 $databaseUser = "root";
 $databasePassword = "";
-$databaseName = "project_sphere"; // Change this if needed
+$databaseName = "project_sphere";
+$databasePort = 3307;
 
 $conn = new mysqli(
     $databaseHost,
     $databaseUser,
     $databasePassword,
-    $databaseName
+    $databaseName,
+    $databasePort
 );
 
 if ($conn->connect_error) {
