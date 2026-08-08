@@ -1,0 +1,48 @@
+import { useMemo, useState } from 'react';
+import { Bell, Bookmark, BookmarkCheck, ChevronDown, Clock3, Folder, Heart, Menu, MonitorSmartphone, Rocket, Search } from 'lucide-react';
+import DashboardSidebar from '../components/DashboardSidebar.jsx';
+import ProjectsView from '../components/ProjectsView.jsx';
+import logo from '../assets/logo.png';
+import nebula from '../assets/nebula-ui.png';
+import eco from '../assets/eco-predictor.png';
+import drone from '../assets/aero-drone.png';
+import '../dashboard.css';
+
+const seedProjects = [
+  { id: 1, title: 'Nebula UI Kit', tags: ['UI/UX', 'Senior Year'], description: 'A comprehensive design system focusing on spatial interfaces and glassmorphic experiences.', author: 'Alex Santos', initials: 'AS', image: nebula },
+  { id: 2, title: 'Eco-Predictor', tags: ['Data Science'], description: 'Machine learning models predicting local climate anomalies using open-source data.', author: 'Mia Chen', initials: 'MC', image: eco },
+  { id: 3, title: 'Aero-Drone V2', tags: ['Engineering'], description: 'A lightweight, energy-efficient drone chassis designed for rapid urban deployment.', author: 'James Doe', initials: 'JD', image: drone },
+];
+
+const recent = [
+  { id: 1, title: 'Neural Network Data Visualizer', description: 'Designing a mobile application to track and encourage...', icon: Rocket, tone: 'violet' },
+  { id: 2, title: 'Neural Network Data Visualizer', description: 'Designing a mobile application to track and encourage...', icon: MonitorSmartphone, tone: 'pink' },
+];
+
+function Topbar({ search, setSearch }) {
+  return <header className="dash-topbar"><div className="dash-brand"><img src={logo} alt="Project Sphere"/><div><small>PROJECT</small><strong>SPHERE</strong></div></div><label className="dash-search"><Search size={20}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search for Projects, Users, or Tags..."/></label><div className="dash-user"><button className="bell" aria-label="Notifications"><Bell size={20}/><i/></button><span className="vline"/><b className="avatar">JO</b><div><strong>John John</strong><small>Computer Science</small></div><ChevronDown size={18}/></div></header>;
+}
+
+function Stat({ kind, badge, label, value }) {
+  return <article className={`stat ${kind}`}><i/><div className="stat-top"><b>{kind === 'likes' ? <Heart fill="currentColor"/> : <Folder fill="currentColor"/>}</b><span>{badge}</span></div><small>{label}</small>{kind === 'weekly' ? <button>{value}</button> : <strong>{value}</strong>}</article>;
+}
+
+function Card({ project, onLike, onBookmark }) {
+  return <article className="dash-card"><div className="card-img"><img src={project.image} alt={project.title}/><button aria-label="Toggle bookmark" onClick={() => onBookmark(project.id)}>{project.bookmarked ? <BookmarkCheck/> : <Bookmark/>}</button></div><div className="card-body"><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label="Toggle like" onClick={() => onLike(project.id)}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div></article>;
+}
+
+function DashboardOverview({ projects, search, onLike, onBookmark }) {
+  return <><section className="welcome"><h1>Welcome back, <span>John John!</span></h1><p>Here is an overview of your academic journey and project impact.</p></section><section className="stats"><Stat kind="projects" badge="+2 this month" label="Total Projects" value="30"/><Stat kind="likes" badge="+450 this week" label="Total Likes" value="3.4k"/><Stat kind="weekly" badge="↗ 7 Projects" label="The Projects of the Week" value="Explore"/></section><section className="dash-section"><div className="section-head"><h2>Trending Projects</h2><button>View all <span>→</span></button></div><div className="cards">{projects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark}/>)}</div>{!projects.length && <p className="empty">No projects match “{search}”.</p>}</section><section className="dash-section recent"><div className="section-head"><h2><Clock3/> Recently Uploaded Projects</h2><button>View all <span>→</span></button></div><div className="recent-head"><span>Projects</span><span>Category</span><span>Uploaded By</span><span>Date</span><span>Action</span></div>{recent.map(item => { const Icon = item.icon; return <article className="recent-row" key={item.id}><div className={`recent-icon ${item.tone}`}><Icon/></div><div><h3>{item.title}</h3><p>{item.description}</p></div><div className="chips"><span>AI &amp; ML</span><span>Final Year</span></div><div className="people"><b>JJ</b><b>AL</b></div><time>1.1.2026</time><button aria-label="More options"><Menu/></button></article>; })}</section></>;
+}
+
+export default function Dashboard() {
+  const [active, setActive] = useState('dashboard');
+  const [search, setSearch] = useState('');
+  const [projects, setProjects] = useState(seedProjects);
+  const shown = useMemo(() => projects.filter(project => `${project.title} ${project.description} ${project.author} ${project.tags.join(' ')}`.toLowerCase().includes(search.toLowerCase().trim())), [projects, search]);
+  const toggle = (id, key) => setProjects(items => items.map(project => project.id === id ? { ...project, [key]: !project[key] } : project));
+  const onLike = id => toggle(id, 'liked');
+  const onBookmark = id => toggle(id, 'bookmarked');
+
+  return <div className="dash-page"><Topbar search={search} setSearch={setSearch}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={setActive}/><main className="dash-main">{active === 'projects' ? <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark}/> : <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark}/>}</main></div></div>;
+}

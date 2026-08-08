@@ -7,7 +7,7 @@ export default function Login({ setToast }) {
 
   const finishLogin = (message) => {
     setToast(message);
-    navigate('/');
+    navigate('/dashboard');
   };
 
   return (
