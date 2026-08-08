@@ -4,12 +4,14 @@ import DashboardSidebar from '../components/DashboardSidebar.jsx';
 import ProjectsView from '../components/ProjectsView.jsx';
 import BookmarksView from '../components/BookmarksView.jsx';
 import SettingsView from '../components/SettingsView.jsx';
+import HistoryView from '../components/HistoryView.jsx';
 import ProjectDetailView from '../components/ProjectDetailView.jsx';
 import logo from '../assets/logo.png';
 import nebula from '../assets/nebula-ui.png';
 import eco from '../assets/eco-predictor.png';
 import drone from '../assets/aero-drone.png';
 import '../dashboard.css';
+import '../dashboard-special-pages.css';
 
 const seedProjects = [
   { id: 1, title: 'Nebula UI Kit', tags: ['UI/UX', 'Senior Year'], description: 'A comprehensive design system focusing on spatial interfaces and glassmorphic experiences.', author: 'Alex Santos', initials: 'AS', image: nebula },
@@ -22,8 +24,13 @@ const recent = [
   { id: 2, title: 'Neural Network Data Visualizer', description: 'Designing a mobile application to track and encourage...', icon: MonitorSmartphone, tone: 'pink' },
 ];
 
-function Topbar({ search, setSearch }) {
-  return <header className="dash-topbar"><div className="dash-brand"><img src={logo} alt="Project Sphere"/><div><small>PROJECT</small><strong>SPHERE</strong></div></div><label className="dash-search"><Search size={20}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search for Projects, Users, or Tags..."/></label><div className="dash-user"><button className="bell" aria-label="Notifications"><Bell size={20}/><i/></button><span className="vline"/><b className="avatar">JO</b><div><strong>John John</strong><small>Computer Science</small></div><ChevronDown size={18}/></div></header>;
+const historyFilters = ['All', 'AI', 'Web Development', 'UI/UX', 'Robotics'];
+
+function Topbar({ search, setSearch, active, historyFilter, setHistoryFilter, bookmarkQuery, setBookmarkQuery }) {
+  let center = <label className="dash-search"><Search size={20}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search for Projects, Users, or Tags..."/></label>;
+  if (active === 'history') center = <div className="history-topbar-center"><h1>Watch History</h1><div className="history-filters" aria-label="Filter history by category">{historyFilters.map(item => <button key={item} className={historyFilter === item ? 'active' : ''} onClick={() => setHistoryFilter(item)}>{item}</button>)}</div></div>;
+  if (active === 'bookmarks') center = <div className="bookmarks-topbar-center"><div><h1>My Bookmarks</h1><p>Here is the collection of cosmic innovations &amp; academic breakthroughs...</p></div><label><Search size={18}/><input type="search" value={bookmarkQuery} onChange={event => setBookmarkQuery(event.target.value)} placeholder="Search saved projects..."/></label></div>;
+  return <header className="dash-topbar"><div className="dash-brand"><img src={logo} alt="Project Sphere"/><div><small>PROJECT</small><strong>SPHERE</strong></div></div>{center}<div className="dash-user"><button className="bell" aria-label="Notifications"><Bell size={20}/><i/></button><span className="vline"/><b className="avatar">JO</b><div><strong>John John</strong><small>Computer Science</small></div><ChevronDown size={18}/></div></header>;
 }
 
 function Stat({ kind, badge, label, value }) {
@@ -41,6 +48,8 @@ function DashboardOverview({ projects, search, onLike, onBookmark, onOpen }) {
 export default function Dashboard() {
   const [active, setActive] = useState('dashboard');
   const [search, setSearch] = useState('');
+  const [historyFilter, setHistoryFilter] = useState('All');
+  const [bookmarkQuery, setBookmarkQuery] = useState('');
   const [projects, setProjects] = useState(() => {
     let savedIds = [];
     try { savedIds = JSON.parse(localStorage.getItem('project-sphere-bookmarks') || '[]'); } catch { savedIds = []; }
@@ -57,12 +66,13 @@ export default function Dashboard() {
 
   let content = <DashboardOverview projects={shown} search={search} onLike={onLike} onBookmark={onBookmark} onOpen={setSelectedProjectId}/>;
   if (active === 'projects') content = <ProjectsView projects={shown} onLike={onLike} onBookmark={onBookmark} onOpen={setSelectedProjectId}/>;
-  if (active === 'bookmarks') content = <BookmarksView projects={projects} onLike={onLike} onBookmark={onBookmark} onOpen={setSelectedProjectId} onBrowseProjects={() => setActive('projects')}/>;
+  if (active === 'bookmarks') content = <BookmarksView projects={projects} onLike={onLike} onBookmark={onBookmark} onOpen={setSelectedProjectId} onBrowseProjects={() => setActive('projects')} query={bookmarkQuery}/>;
   if (active === 'settings') content = <SettingsView/>;
+  if (active === 'history') content = <HistoryView filter={historyFilter} setFilter={setHistoryFilter}/>;
   const selectedProject = projects.find(project => project.id === selectedProjectId);
   if (selectedProject) content = <ProjectDetailView project={selectedProject} onLike={onLike} onBookmark={onBookmark}/>;
 
-  const specialMode = active === 'settings' ? 'settings-mode' : selectedProject ? 'detail-mode' : '';
+  const specialMode = active === 'settings' ? 'settings-mode' : active === 'history' ? 'history-mode' : active === 'bookmarks' ? 'bookmarks-mode' : selectedProject ? 'detail-mode' : '';
   const navigate = page => { setSelectedProjectId(null); setActive(page); };
-  return <div className={`dash-page ${specialMode}`}><Topbar search={search} setSearch={setSearch}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={navigate}/><main className="dash-main">{content}</main></div></div>;
+  return <div className={`dash-page ${specialMode}`}><Topbar search={search} setSearch={setSearch} active={active} historyFilter={historyFilter} setHistoryFilter={setHistoryFilter} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery}/><div className="dash-layout"><DashboardSidebar active={active} onNavigate={navigate}/><main className="dash-main">{content}</main></div></div>;
 }
