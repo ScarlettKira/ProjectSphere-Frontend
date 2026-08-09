@@ -88,13 +88,6 @@ export default function UploadProjectView({ onCancel, onUpload }) {
     setDescriptionFontLevel(nextLevel);
     syncDescription();
   };
-  const toggleDescriptionItalic = () => {
-    descriptionEditor.current?.focus();
-    document.execCommand('styleWithCSS', false, true);
-    document.execCommand('italic', false, null);
-    syncDescription();
-    refreshFormats();
-  };
   const applyBulletStyle = (type, ordered = false) => {
     const selection = window.getSelection();
     if (descriptionSelection.current && selection) {
@@ -123,6 +116,7 @@ export default function UploadProjectView({ onCancel, onUpload }) {
   const submit = () => onUpload({
     title: form.title.trim() || 'Untitled Project',
     description: form.tagline.trim() || form.description.trim() || 'A newly uploaded student project.',
+    category: form.category || 'Other',
     tags: form.tags.length ? form.tags : [form.category || 'Project'],
     image: thumbnail ? URL.createObjectURL(thumbnail) : undefined,
   });
@@ -142,10 +136,9 @@ export default function UploadProjectView({ onCancel, onUpload }) {
           <button type="button" aria-label="Redo" onMouseDown={event => event.preventDefault()} onClick={() => formatDescription('redo')}><Redo2/></button>
           <span className="editor-size" aria-label="Text size"><button type="button" aria-label="Decrease text size" disabled={descriptionFontLevel === 1} onMouseDown={event => event.preventDefault()} onClick={() => changeDescriptionFontSize(-1)}><Minus/></button><small>{[10, 13, 16, 18, 24, 32, 48][descriptionFontLevel - 1]}</small><button type="button" aria-label="Increase text size" disabled={descriptionFontLevel === 7} onMouseDown={event => event.preventDefault()} onClick={() => changeDescriptionFontSize(1)}><Plus/></button></span>
           <FormatButton label="Bold" command="bold" activeFormats={activeFormats} onFormat={formatDescription}><Bold/></FormatButton>
-          <button type="button" title="Italic" aria-label="Italic" aria-pressed={activeFormats.includes('italic')} className={activeFormats.includes('italic') ? 'active' : ''} onMouseDown={event => event.preventDefault()} onClick={toggleDescriptionItalic}><Italic/></button>
+          <FormatButton label="Italic" command="italic" activeFormats={activeFormats} onFormat={formatDescription}><Italic/></FormatButton>
           <FormatButton label="Underline" command="underline" activeFormats={activeFormats} onFormat={formatDescription}><Underline/></FormatButton>
           <FormatButton label="Strikethrough" command="strikeThrough" activeFormats={activeFormats} onFormat={formatDescription}><Strikethrough/></FormatButton>
-          <label className="editor-color" title="Highlight color" onMouseDown={rememberDescriptionSelection}><input type="color" defaultValue="#377cf6" onChange={event => formatDescriptionColor('hiliteColor', event.target.value)}/><i/><ChevronDown/></label>
           <label className="editor-text-color" title="Text color" onMouseDown={rememberDescriptionSelection}><input type="color" defaultValue="#62646d" onChange={event => formatDescriptionColor('foreColor', event.target.value)}/><span>A</span></label>
           <button type="button" aria-label="Add link" onMouseDown={event => event.preventDefault()} onClick={addDescriptionLink}><Link/></button>
           <span className="bullet-picker"><button type="button" title="Bullet styles" aria-label="Choose bullet style" aria-expanded={showBulletStyles} className={activeFormats.includes('insertUnorderedList') || activeFormats.includes('insertOrderedList') ? 'active' : ''} onMouseDown={event => { event.preventDefault(); rememberDescriptionSelection(); }} onClick={() => setShowBulletStyles(current => !current)}><List/><ChevronDown/></button>{showBulletStyles && <span className="bullet-menu" role="menu"><strong>Bullet Library</strong><span className="bullet-library">

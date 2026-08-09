@@ -16,7 +16,7 @@ const navigationItems = [
   { id: 'history', label: 'History', icon: History },
 ];
 
-export default function DashboardSidebar({ active, onNavigate }) {
+export default function DashboardSidebar({ active, onNavigate, isGuest = false }) {
   const navigate = useNavigate();
 
   return (
@@ -29,7 +29,7 @@ export default function DashboardSidebar({ active, onNavigate }) {
       <div className="side-rule" />
 
       <nav aria-label="Dashboard navigation">
-        {navigationItems.map(({ id, label, icon: Icon }) => (
+        {navigationItems.filter(item => !isGuest || !['bookmarks', 'history'].includes(item.id)).map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             className={active === id ? 'active' : ''}

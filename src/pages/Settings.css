@@ -481,6 +481,54 @@
   line-height: 1.4;
 }
 
+.help-center-modal {
+  width: min(100%, 680px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.help-search {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 14px;
+  border: 1px solid #ccd4dc;
+  border-radius: 10px;
+  color: #667384;
+  background: #fff;
+}
+
+.help-search:focus-within {
+  border-color: #2877bd;
+  box-shadow: 0 0 0 3px rgba(40, 119, 189, .14);
+}
+
+.help-search svg { width: 20px; height: 20px; }
+.help-search input { width: 100%; border: 0; outline: 0; background: transparent; font: 400 15px Inter, sans-serif; }
+.help-faq-list { display: grid; gap: 10px; margin-top: 20px; }
+.help-faq { overflow: hidden; border: 1px solid #d9e0e7; border-radius: 11px; background: #fff; }
+.help-faq.open { border-color: #8ebce4; background: #f6fbff; }
+.help-faq > button { width: 100%; min-height: 54px; padding: 13px 15px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 0; background: transparent; color: #182235; text-align: left; font: 600 15px/1.4 Inter, sans-serif; }
+.help-faq > button svg { width: 19px; height: 19px; flex: 0 0 auto; color: #47718f; transition: transform .2s ease; }
+.help-faq.open > button svg { transform: rotate(180deg); }
+.help-faq > p { margin: -2px 0 0; padding: 0 15px 16px; color: #53606d; font-size: 14px; line-height: 1.55; }
+.help-no-results { min-height: 120px; display: grid; place-content: center; gap: 4px; text-align: center; color: #657180; }
+.help-no-results strong { color: #182235; }
+.help-contact { margin-top: 20px; padding: 15px 16px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-radius: 12px; background: #edf7ff; }
+.help-contact > div { display: grid; gap: 2px; }
+.help-contact strong { color: #182235; font-size: 15px; }
+.help-contact span { color: #5d6874; font-size: 13px; }
+.help-contact a { min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; background: #2877bd; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.help-contact a svg { width: 17px; height: 17px; }
+
+@media (max-width: 560px) {
+  .help-center-modal { padding: 32px 20px 22px; }
+  .help-contact { align-items: stretch; flex-direction: column; }
+  .help-contact a { justify-content: center; }
+}
+
 
 .upload-shell {
   overflow: auto;

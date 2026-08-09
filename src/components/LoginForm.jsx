@@ -32,7 +32,7 @@ export default function LoginForm({ onLogin }) {
           </div>
 
           <button className="login-submit" type="submit">Log In</button>
-          <button className="guest-login" type="button" onClick={() => onLogin('You are browsing as a guest.')}>Login as a guest!</button>
+          <button className="guest-login" type="button" onClick={() => onLogin('You are browsing as a guest.', true)}>Login as a guest!</button>
         </form>
       </div>
     </section>
