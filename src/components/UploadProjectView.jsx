@@ -1,18 +1,35 @@
 import { useRef, useState } from 'react';
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpDown, Bold, Check, ChevronDown, CloudUpload, IndentDecrease, IndentIncrease, Italic, Link, List, Minus, Plus, Redo2, Search, Strikethrough, Trash2, Underline, Undo2 } from 'lucide-react';
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpDown, Bold, Check, ChevronDown, CloudUpload, IndentDecrease, IndentIncrease, Italic, Link, List, Minus, Plus, Redo2, Search, Strikethrough, Trash2, Underline, Undo2, UsersRound } from 'lucide-react';
 
-const initialMembers = [
-  { id: 1, name: 'Sarah', email: 'roll_number@miit.edu.mm', role: 'Developer' },
-  { id: 2, name: 'Sarah', email: 'roll_number@miit.edu.mm', role: 'UI Designer' },
-];
+const semestersByBatch = {
+  2018: 10,
+  2019: 10,
+  2021: 9,
+  2022: 8,
+  2023: 6,
+  2024: 4,
+  2025: 2,
+};
+const semesterNames = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
-export default function UploadProjectView({ onCancel, onUpload }) {
+function getUserBatchYear(user) {
+  const candidates = [user?.batch, user?.classYear, user?.class_year, user?.rollNumber, user?.roll_number, user?.username, user?.email];
+  for (const candidate of candidates) {
+    const match = String(candidate || '').match(/\b(20\d{2})\b/);
+    if (match && semestersByBatch[Number(match[1])]) return Number(match[1]);
+  }
+  return null;
+}
+
+export default function UploadProjectView({ onCancel, onUpload, user }) {
+  const batchYear = getUserBatchYear(user);
+  const availableSemesters = semesterNames.slice(0, semestersByBatch[batchYear] || semesterNames.length);
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ title: '', tagline: '', description: '', category: '', tags: ['Figma', 'Python', 'React'], repository: '', video: '' });
+  const [form, setForm] = useState({ title: '', tagline: '', description: '', category: '', semester: '', tags: ['Figma', 'Python', 'React'], repository: '', video: '' });
   const [tag, setTag] = useState('');
   const [thumbnail, setThumbnail] = useState(null);
   const [gallery, setGallery] = useState([]);
-  const [members, setMembers] = useState(initialMembers);
+  const [members, setMembers] = useState([]);
   const [memberQuery, setMemberQuery] = useState('');
   const galleryInput = useRef(null);
   const descriptionEditor = useRef(null);
@@ -123,6 +140,8 @@ export default function UploadProjectView({ onCancel, onUpload }) {
     projectData.append('github_link', form.repository.trim());
     projectData.append('demo_video_url', form.video.trim());
     projectData.append('status', 'public');
+    projectData.append('semester', form.semester);
+    if (batchYear) projectData.append('batch_year', String(batchYear));
 
     if (thumbnail) projectData.append('image', thumbnail);
     gallery.forEach(file => projectData.append('gallery_images[]', file));
@@ -186,7 +205,8 @@ export default function UploadProjectView({ onCancel, onUpload }) {
       {step === 3 && <>
         <h2>Project Members</h2>
         <UploadField label="Find members by Username"><label className="member-search"><Search/><input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} onKeyDown={addMember} placeholder="E.g,roll_number@miit.edu.mm"/></label></UploadField>
-        <div className="active-members"><span>Active Members</span>{members.map(member => <article key={member.id}><b>{member.name.slice(0, 2).toUpperCase()}</b><div><strong>{member.name}</strong><small>{member.email}</small></div><select value={member.role} onChange={event => setMembers(current => current.map(item => item.id === member.id ? { ...item, role: event.target.value } : item))}><option>Developer</option><option>UI Designer</option><option>Project Lead</option></select><button type="button" onClick={() => setMembers(current => current.filter(item => item.id !== member.id))} aria-label={`Remove ${member.name}`}><Trash2/></button></article>)}</div>
+        <div className={`active-members ${members.length ? '' : 'empty'}`}><h3>Active Members</h3>{members.length === 0 && <div className="active-members-empty"><UsersRound aria-hidden="true"/><strong>No active members</strong><p>Search by username or email to add a collaborator.</p></div>}{members.map(member => <article key={member.id}><b>{member.name.slice(0, 2).toUpperCase()}</b><div><strong>{member.name}</strong><small>{member.email}</small></div><select value={member.role} onChange={event => setMembers(current => current.map(item => item.id === member.id ? { ...item, role: event.target.value } : item))}><option>Developer</option><option>UI Designer</option><option>Project Lead</option></select><button type="button" onClick={() => setMembers(current => current.filter(item => item.id !== member.id))} aria-label={`Remove ${member.name}`}><Trash2/></button></article>)}</div>
+        <UploadField label="Semester"><select className="upload-semester" name="semester" value={form.semester} onChange={update} required><option value="">Select a semester</option>{availableSemesters.map(semester => <option key={semester} value={semester}>Semester {semester}</option>)}</select></UploadField>
       </>}
       {step === 4 && <>
         <div className="gallery-heading"><h2>Gallery Screenshot</h2><small>up to 5 images</small></div>
@@ -196,7 +216,7 @@ export default function UploadProjectView({ onCancel, onUpload }) {
       </>}
     </div>
 
-    <footer className="upload-controls"><button type="button" className="upload-secondary" onClick={step === 1 ? onCancel : () => setStep(current => current - 1)}>{step === 1 ? 'Cancel' : 'Previous'}</button><button type="button" className="upload-next" onClick={step === 4 ? submit : () => setStep(current => current + 1)}>{step === 4 ? 'Upload' : 'Next'}</button></footer>
+    <footer className="upload-controls"><button type="button" className="upload-secondary" onClick={step === 1 ? onCancel : () => setStep(current => current - 1)}>{step === 1 ? 'Cancel' : 'Previous'}</button><button type="button" className="upload-next" disabled={step === 3 && !form.semester} onClick={step === 4 ? submit : () => setStep(current => current + 1)}>{step === 4 ? 'Upload' : 'Next'}</button></footer>
   </section>;
 }
 

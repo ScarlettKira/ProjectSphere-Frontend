@@ -7,6 +7,7 @@ import {
   Clock3,
   Folder,
   Heart,
+  MoreVertical,
   Search,
 } from "lucide-react";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
@@ -16,6 +17,7 @@ import SettingsView from "../components/SettingsView.jsx";
 import HistoryView from "../components/HistoryView.jsx";
 import ProjectDetailView from "../components/ProjectDetailView.jsx";
 import UploadProjectView from "../components/UploadProjectView.jsx";
+import ProfileView from "../components/ProfileView.jsx";
 import { getProject, listProjects } from "../api/projects.js";
 import { API_BASE_URL } from "../api/client.js";
 import logo from "../assets/logo.png";
@@ -43,6 +45,11 @@ const normalizeProject = (project) => ({
   liked: Boolean(project.is_favorited),
   bookmarked: Boolean(project.is_bookmarked),
   createdAt: project.created_at,
+  batchLabel: (() => {
+    const source = [project.batch_year, project.roll_number, project.email, project.username].filter(Boolean).join(' ');
+    const year = source.match(/\b(20\d{2})\b/)?.[1];
+    return year ? `B-${year}` : '';
+  })(),
 });
 
 function getLoggedInUser() {
@@ -107,7 +114,7 @@ function getInitials(user) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function Topbar({ search, setSearch, user }) {
+function Topbar({ search, setSearch, user, onProfile, active, bookmarkQuery, setBookmarkQuery }) {
   const displayName = getDisplayName(user);
   const subtitle = getUserSubtitle(user);
   const initials = getInitials(user);
@@ -121,15 +128,15 @@ function Topbar({ search, setSearch, user }) {
           <strong>SPHERE</strong>
         </div>
       </div>
-      <label className="dash-search">
+      {active === "bookmarks" ? <div className="bookmarks-topbar-heading"><h1>My Bookmarks</h1><p>Here is the collection of cosmic innovations &amp; academic breakthroughs...</p></div> : <label className="dash-search">
         <Search size={20} />
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search for Projects, Users, or Tags..."
         />
-      </label>
-      <div className="dash-user">
+      </label>}
+      <div className={active === "bookmarks" ? "bookmarks-topbar-actions" : ""}><div className="dash-user" role="button" tabIndex="0" onClick={onProfile} onKeyDown={event => { if (event.key === "Enter") onProfile(); }}>
         <button className="bell" aria-label="Notifications">
           <Bell size={20} />
           <i />
@@ -141,7 +148,7 @@ function Topbar({ search, setSearch, user }) {
           <small>{subtitle}</small>
         </div>
         <ChevronDown size={18} />
-      </div>
+      </div>{active === "bookmarks" && <label className="bookmarks-topbar-search"><Search/><input value={bookmarkQuery} onChange={event => setBookmarkQuery(event.target.value)} placeholder="Search saved projects..." aria-label="Search saved projects"/></label>}</div>
     </header>
   );
 }
@@ -172,17 +179,17 @@ function Card({ project, onLike, onBookmark, onOpen }) {
       <div className="card-img">
         <img src={project.image} alt={project.title} />
         <button
+          className={project.bookmarked ? "bookmarked" : ""}
           aria-label="Toggle bookmark"
           onClick={(event) => { event.stopPropagation(); onBookmark(project.id); }}
         >
-          {project.bookmarked ? <BookmarkCheck /> : <Bookmark />}
+          {project.bookmarked ? <BookmarkCheck fill="currentColor" /> : <Bookmark />}
         </button>
       </div>
       <div className="card-body">
         <div className="tags">
-          {(project.tags ?? []).map((tag) => (
-            <span key={tag}>{tag}</span>
-          ))}
+          <span>{project.tags?.[0] || "Other"}</span>
+          {project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}
         </div>
         <h3>{project.title}</h3>
         <p>{project.description}</p>
@@ -198,8 +205,12 @@ function Card({ project, onLike, onBookmark, onOpen }) {
   );
 }
 
-function DashboardOverview({ projects, search, onLike, onBookmark, onOpen, user }) {
+function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, onOpen, user }) {
   const displayName = getDisplayName(user);
+  const totalLikes = allProjects.reduce((total, project) => total + Number(project.favorite_count || 0), 0);
+  const trendingProjects = [...projects].sort((a, b) => Number(b.favorite_count || 0) - Number(a.favorite_count || 0)).slice(0, 3);
+  const previousYear = new Date().getFullYear() - 1;
+  const lastYearProjects = projects.filter(project => project.createdAt && new Date(project.createdAt).getFullYear() === previousYear).slice(0, 3);
 
   return (
     <>
@@ -214,17 +225,17 @@ function DashboardOverview({ projects, search, onLike, onBookmark, onOpen, user 
           kind="projects"
           badge="+2 this month"
           label="Total Projects"
-          value={String(projects.length)}
+          value={String(allProjects.length)}
         />
         <Stat
           kind="likes"
           badge="+450 this week"
           label="Total Likes"
-          value={String(projects.reduce((total, project) => total + Number(project.favorite_count || 0), 0))}
+          value={String(totalLikes)}
         />
         <Stat
           kind="weekly"
-          badge="↗ 7 Projects"
+          badge={`↗ ${trendingProjects.length} Projects`}
           label="The Projects of the Week"
           value="Explore"
         />
@@ -237,7 +248,7 @@ function DashboardOverview({ projects, search, onLike, onBookmark, onOpen, user 
           </button>
         </div>
         <div className="cards">
-          {projects.map((project) => (
+          {trendingProjects.map((project) => (
             <Card
               key={project.id}
               project={project}
@@ -250,6 +261,13 @@ function DashboardOverview({ projects, search, onLike, onBookmark, onOpen, user 
         {!projects.length && (
           <p className="empty">No projects match “{search}”.</p>
         )}
+      </section>
+      <section className="dash-section dashboard-last-year">
+        <div className="section-head"><h2>Projects from last year</h2><button type="button">View all <span>→</span></button></div>
+        <div className="cards">
+          {lastYearProjects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen}/>)}
+        </div>
+        {!lastYearProjects.length && <p className="empty">No projects from {previousYear}.</p>}
       </section>
       <section className="dash-section recent">
         <div className="section-head">
@@ -284,7 +302,7 @@ function DashboardOverview({ projects, search, onLike, onBookmark, onOpen, user 
                 <b>{item.initials}</b>
               </div>
               <time>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ''}</time>
-              <span />
+              <button type="button" aria-label={`More options for ${item.title}`} onClick={event => event.stopPropagation()}><MoreVertical/></button>
             </article>
           );
         })}
@@ -300,7 +318,7 @@ export default function Dashboard() {
   const [bookmarkQuery, setBookmarkQuery] = useState("");
 
   // Get logged-in backend user
-  const [user] = useState(() => getLoggedInUser());
+  const [user, setUser] = useState(() => getLoggedInUser());
 
   const [projects, setProjects] = useState([]);
   const [projectsError, setProjectsError] = useState("");
@@ -419,6 +437,7 @@ export default function Dashboard() {
   let content = (
     <DashboardOverview
       projects={shown}
+      allProjects={projects}
       search={search}
       onLike={onLike}
       onBookmark={onBookmark}
@@ -460,7 +479,7 @@ export default function Dashboard() {
 
   // Settings
   if (active === "settings") {
-    content = <SettingsView user={user} />;
+    content = <SettingsView user={user} onNavigate={navigate} />;
   }
 
   // History
@@ -475,10 +494,27 @@ export default function Dashboard() {
     );
   }
 
+  if (active === "profile") {
+    const profile = {
+      ...user,
+      name: getDisplayName(user),
+      rollNumber: user.rollNumber || user.roll_number || user.username || "Student",
+      department: user.department || user.major || "Computer Science Engineering",
+      classYear: user.classYear || user.class_year || user.batch || "",
+      birthday: user.birthday || user.date_of_birth || "",
+      address: user.address || "",
+      avatar: user.avatar || (user.profile_image ? resolveBackendAsset(user.profile_image) : ""),
+      bio: user.bio || "",
+    };
+    const ownedProjects = projects.filter(project => Number(project.user_id) === Number(user.user_id));
+    content = <ProfileView projects={ownedProjects} profile={profile} onProfileChange={updated => { setUser(updated); localStorage.setItem("projectSphereUser", JSON.stringify(updated)); }} onLike={onLike} onOpen={setSelectedProjectId} onUpload={() => setActive("upload")}/>;
+  }
+
   // Upload project
   if (active === "upload") {
     content = (
       <UploadProjectView
+        user={user}
         onCancel={() => setActive("dashboard")}
         onUpload={async (projectData) => {
           console.log("Sending project to PHP backend...");
@@ -567,6 +603,8 @@ export default function Dashboard() {
             ? "bookmarks-mode"
             : selectedProjectId
               ? "detail-mode"
+              : active === "profile"
+                ? "profile-mode"
               : "";
 
   // =========================
@@ -575,7 +613,7 @@ export default function Dashboard() {
 
   return (
     <div className={`dash-page ${specialMode}`}>
-      <Topbar search={search} setSearch={setSearch} user={user} />
+      <Topbar search={search} setSearch={setSearch} user={user} onProfile={() => navigate("profile")} active={active} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery} />
 
       <div className="dash-layout">
         <DashboardSidebar active={active} onNavigate={navigate} user={user} />

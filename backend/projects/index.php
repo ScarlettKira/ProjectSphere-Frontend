@@ -59,6 +59,7 @@ SELECT
     p.updated_at,
     p.status,
     u.username,
+    u.email,
     u.profile_image,
     c.category_name,
     (SELECT COUNT(*) FROM favorited_projects f WHERE f.project_id = p.project_id) AS favorite_count,
