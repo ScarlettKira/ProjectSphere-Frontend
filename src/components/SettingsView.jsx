@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, CircleHelp, FilePenLine, KeyRound, UserRound } from 'lucide-react';
 import ChangePasswordModal from './ChangePasswordModal.jsx';
+import FeedbackModal from './FeedbackModal.jsx';
 import HelpCenterModal from './HelpCenterModal.jsx';
 import ProfileVisibilityModal from './ProfileVisibilityModal.jsx';
 import SharingPermissionModal from './SharingPermissionModal.jsx';
@@ -38,11 +39,13 @@ export default function SettingsView({ onNavigate }) {
       {settingOptions.map(option => { const Icon = option.icon; return <button className="dashboard-setting-card" key={option.id} onClick={() => {
         if (option.id === 'password') setSection('privacy');
         if (option.id === 'account') onNavigate('profile');
+        if (option.id === 'feedback') setModal('feedback');
         if (option.id === 'help') setModal('help');
       }}><Icon/><span><strong>{option.title}</strong><small>{option.description}</small></span></button>; })}
     </div>
     {modal === 'password' && <ChangePasswordModal onClose={() => setModal(null)}/>}
     {modal === 'visibility' && <ProfileVisibilityModal onClose={() => setModal(null)}/>}
+    {modal === 'feedback' && <FeedbackModal onClose={() => setModal(null)}/>}
     {modal === 'help' && <HelpCenterModal onClose={() => setModal(null)}/>}
   </section>;
 }
