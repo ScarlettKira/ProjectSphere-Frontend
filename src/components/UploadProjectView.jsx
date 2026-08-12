@@ -113,13 +113,22 @@ export default function UploadProjectView({ onCancel, onUpload }) {
       setActiveFormats([]);
     } else refreshFormats();
   };
-  const submit = () => onUpload({
-    title: form.title.trim() || 'Untitled Project',
-    description: form.tagline.trim() || form.description.trim() || 'A newly uploaded student project.',
-    category: form.category || 'Other',
-    tags: form.tags.length ? form.tags : [form.category || 'Project'],
-    image: thumbnail ? URL.createObjectURL(thumbnail) : undefined,
-  });
+  const submit = () => {
+    const projectData = new FormData();
+    projectData.append('title', form.title.trim());
+    projectData.append('tagline', form.tagline.trim());
+    projectData.append('description', form.description.trim());
+    projectData.append('category_id', form.category);
+    projectData.append('technologies_used', form.tags.join(', '));
+    projectData.append('github_link', form.repository.trim());
+    projectData.append('demo_video_url', form.video.trim());
+    projectData.append('status', 'public');
+
+    if (thumbnail) projectData.append('image', thumbnail);
+    gallery.forEach(file => projectData.append('gallery_images[]', file));
+
+    return onUpload(projectData);
+  };
 
   return <section className="upload-project-view">
     <header><h1>Upload New Project</h1><p>Share your innovation within university network.</p></header>
@@ -159,16 +168,16 @@ export default function UploadProjectView({ onCancel, onUpload }) {
         <UploadField label="Category"><select name="category" value={form.category} onChange={update}>
           <option value="">Select a category</option>
           <optgroup label="Software Development">
-            <option>Web Development</option><option>Frontend Development</option><option>Backend Development</option><option>Full-Stack Development</option><option>Mobile App Development</option><option>Desktop Application Development</option><option>Game Development</option><option>Software Engineering</option><option>API Development</option>
+            <option value="2">Web Development</option><option value="2">Frontend Development</option><option value="2">Backend Development</option><option value="2">Full-Stack Development</option><option value="3">Mobile App Development</option><option value="10">Desktop Application Development</option><option value="10">Game Development</option><option value="10">Software Engineering</option><option value="2">API Development</option>
           </optgroup>
           <optgroup label="Data and Artificial Intelligence">
-            <option>Artificial Intelligence</option><option>Machine Learning</option><option>Deep Learning</option><option>Data Science</option><option>Data Analytics</option><option>Big Data</option><option>Natural Language Processing</option><option>Computer Vision</option><option>Robotics</option>
+            <option value="1">Artificial Intelligence</option><option value="1">Machine Learning</option><option value="1">Deep Learning</option><option value="5">Data Science</option><option value="5">Data Analytics</option><option value="5">Big Data</option><option value="1">Natural Language Processing</option><option value="1">Computer Vision</option><option value="6">Robotics</option>
           </optgroup>
           <optgroup label="Infrastructure and Security">
-            <option>Cloud Computing</option><option>DevOps</option><option>Cybersecurity</option><option>Network Engineering</option><option>Database Management</option><option>System Administration</option><option>Internet of Things (IoT)</option><option>Embedded Systems</option><option>Blockchain</option>
+            <option value="10">Cloud Computing</option><option value="10">DevOps</option><option value="8">Cybersecurity</option><option value="10">Network Engineering</option><option value="10">Database Management</option><option value="10">System Administration</option><option value="9">Internet of Things (IoT)</option><option value="7">Embedded Systems</option><option value="10">Blockchain</option>
           </optgroup>
           <optgroup label="Design and Emerging Technology">
-            <option>UI/UX Design</option><option>Human-Computer Interaction</option><option>AR/VR Development</option><option>Quantum Computing</option><option>Information Systems</option><option>IT Support and Services</option><option>Research and Innovation</option>
+            <option value="4">UI/UX Design</option><option value="4">Human-Computer Interaction</option><option value="10">AR/VR Development</option><option value="10">Quantum Computing</option><option value="10">Information Systems</option><option value="10">IT Support and Services</option><option value="10">Research and Innovation</option>
           </optgroup>
         </select></UploadField>
         <UploadField label="Project Thumbnail"><label className="upload-dropzone"><input type="file" accept="image/*" onChange={event => setThumbnail(event.target.files[0] || null)}/>{thumbnail ? <img src={URL.createObjectURL(thumbnail)} alt="Selected project thumbnail"/> : <><CloudUpload/><span>Select a photo or drag and drop here...</span></>}</label></UploadField>

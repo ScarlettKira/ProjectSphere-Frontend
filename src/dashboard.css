@@ -7,6 +7,9 @@
 .dash-page .dash-sidebar .upload-btn svg{color:#fff!important}
 .clickable-card{cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
 .clickable-card:hover,.clickable-card:focus-visible{outline:none;transform:translateY(-3px);box-shadow:0 14px 30px rgba(20,35,55,.13)}
+.card-img,.project-tile-image,.bookmark-card-image,.detail-hero{background:#f4f6f8}
+.card-img img,.project-tile-image img,.bookmark-card-image img,.detail-hero>img{object-fit:contain!important}
+.recent-icon{overflow:hidden}.recent-icon img{width:100%;height:100%;object-fit:contain;background:#f4f6f8}
 .detail-mode .dash-topbar{background:transparent;pointer-events:none}
 .detail-mode .dash-brand{pointer-events:auto}.detail-mode .dash-layout{overflow:visible}
 .detail-mode .dash-search,.detail-mode .dash-user{visibility:hidden}
