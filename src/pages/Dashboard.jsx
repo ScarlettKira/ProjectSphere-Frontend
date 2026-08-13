@@ -19,6 +19,7 @@ import ProjectDetailView from "../components/ProjectDetailView.jsx";
 import UploadProjectView from "../components/UploadProjectView.jsx";
 import ProfileView from "../components/ProfileView.jsx";
 import { getProject, listProjects } from "../api/projects.js";
+import { toggleBookmark } from "../api/bookmarks.js";
 import { API_BASE_URL } from "../api/client.js";
 import logo from "../assets/logo.png";
 import "../dashboard.css";
@@ -408,21 +409,31 @@ export default function Dashboard() {
     toggle(id, "liked");
   };
 
-  const onBookmark = (id) => {
-    toggle(id, "bookmarked");
+  const onBookmark = async (id) => {
+    const project = projects.find(item => item.id === id);
+    if (!project) return;
+
+    const previousValue = project.bookmarked;
+    const updateBookmarkState = bookmarked => {
+      setProjects(items => items.map(item =>
+        item.id === id ? { ...item, bookmarked } : item,
+      ));
+      setSelectedProject(current =>
+        current?.id === id ? { ...current, bookmarked } : current,
+      );
+    };
+
+    updateBookmarkState(!previousValue);
+
+    try {
+      const result = await toggleBookmark(id);
+      updateBookmarkState(Boolean(result.bookmarked));
+    } catch (error) {
+      updateBookmarkState(previousValue);
+      console.error("Unable to toggle bookmark:", error);
+      alert(error.message || "Unable to update bookmark.");
+    }
   };
-
-  // Save bookmarks locally
-  useEffect(() => {
-    const bookmarkedIds = projects
-      .filter((project) => project.bookmarked)
-      .map((project) => project.id);
-
-    localStorage.setItem(
-      "project-sphere-bookmarks",
-      JSON.stringify(bookmarkedIds),
-    );
-  }, [projects]);
 
   // Navigation
   const navigate = (page) => {
