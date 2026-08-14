@@ -4,7 +4,13 @@ export default function EditProfileModal({ draft, setDraft, onSave, onClose }) {
   const update = event => setDraft(current => ({ ...current, [event.target.name]: event.target.value }));
   const choosePhoto = event => {
     const file = event.target.files?.[0];
-    if (file) setDraft(current => ({ ...current, avatar: URL.createObjectURL(file) }));
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+      setDraft(current => ({ ...current, avatar: String(reader.result || '') }));
+    });
+    reader.readAsDataURL(file);
   };
   const initials = draft.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
 

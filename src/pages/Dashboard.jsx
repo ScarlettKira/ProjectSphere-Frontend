@@ -17,9 +17,11 @@ import SettingsView from "../components/SettingsView.jsx";
 import HistoryView from "../components/HistoryView.jsx";
 import ProjectDetailView from "../components/ProjectDetailView.jsx";
 import UploadProjectView from "../components/UploadProjectView.jsx";
-import ProfileView from "../components/ProfileView.jsx";
-import { getProject, listProjects } from "../api/projects.js";
+import ProfileView, { ProjectManagementModal } from "../components/ProfileView.jsx";
+import { deleteProject, getProject, listProjects, updateProject } from "../api/projects.js";
 import { toggleBookmark } from "../api/bookmarks.js";
+import { toggleFavorite } from "../api/favorites.js";
+import { addCollaborator, removeCollaborator } from "../api/collaborators.js";
 import { API_BASE_URL } from "../api/client.js";
 import logo from "../assets/logo.png";
 import "../dashboard.css";
@@ -65,7 +67,14 @@ function getLoggedInUser() {
       };
     }
 
-    return JSON.parse(savedUser);
+    const user = JSON.parse(savedUser);
+
+    if (typeof user.avatar === "string" && user.avatar.startsWith("blob:")) {
+      delete user.avatar;
+      localStorage.setItem("projectSphereUser", JSON.stringify(user));
+    }
+
+    return user;
   } catch (error) {
     console.error("Unable to read logged-in user:", error);
 
@@ -206,12 +215,39 @@ function Card({ project, onLike, onBookmark, onOpen }) {
   );
 }
 
-function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, onOpen, user }) {
+function ProjectCollectionModal({ title, projects, onLike, onBookmark, onOpen, onClose }) {
+  useEffect(() => {
+    const closeOnEscape = event => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  return (
+    <div className="project-collection-backdrop" role="presentation" onMouseDown={onClose}>
+      <section className="project-collection-modal" role="dialog" aria-modal="true" aria-labelledby="project-collection-title" onMouseDown={event => event.stopPropagation()}>
+        <button className="project-collection-close" type="button" onClick={onClose} aria-label="Close project list">×</button>
+        <header><h2 id="project-collection-title">{title}</h2></header>
+        <div className="project-collection-content">
+          {projects.length ? <div className="cards">{projects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={id => { onClose(); onOpen(id); }}/>)}</div> : <p className="empty">No projects available.</p>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, onOpen, onUpdateProject, onDeleteProject, user }) {
+  const [projectModal, setProjectModal] = useState(null);
+  const [actionMenuProjectId, setActionMenuProjectId] = useState(null);
+  const [managedProject, setManagedProject] = useState(null);
   const displayName = getDisplayName(user);
   const totalLikes = allProjects.reduce((total, project) => total + Number(project.favorite_count || 0), 0);
-  const trendingProjects = [...projects].sort((a, b) => Number(b.favorite_count || 0) - Number(a.favorite_count || 0)).slice(0, 3);
+  const allTrendingProjects = [...projects].sort((a, b) => Number(b.favorite_count || 0) - Number(a.favorite_count || 0));
+  const trendingProjects = allTrendingProjects.slice(0, 3);
   const previousYear = new Date().getFullYear() - 1;
-  const lastYearProjects = projects.filter(project => project.createdAt && new Date(project.createdAt).getFullYear() === previousYear).slice(0, 3);
+  const allLastYearProjects = projects.filter(project => project.createdAt && new Date(project.createdAt).getFullYear() === previousYear);
+  const lastYearProjects = allLastYearProjects.slice(0, 3);
 
   return (
     <>
@@ -244,7 +280,7 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
       <section className="dash-section">
         <div className="section-head">
           <h2>Trending Projects</h2>
-          <button>
+          <button type="button" onClick={() => setProjectModal("trending")}>
             View all <span>→</span>
           </button>
         </div>
@@ -263,7 +299,9 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
           <p className="empty">No projects match “{search}”.</p>
         )}
       </section>
-      <section className="dash-section dashboard-last-year">
+      <section className="dash-section dashboard-last-year" onClick={event => {
+        if (event.target.closest(".section-head button")) setProjectModal("last-year");
+      }}>
         <div className="section-head"><h2>Projects from last year</h2><button type="button">View all <span>→</span></button></div>
         <div className="cards">
           {lastYearProjects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen}/>)}
@@ -275,7 +313,7 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
           <h2>
             <Clock3 /> Recently Uploaded Projects
           </h2>
-          <button>
+          <button type="button" onClick={() => setProjectModal("recent")}>
             View all <span>→</span>
           </button>
         </div>
@@ -303,11 +341,32 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
                 <b>{item.initials}</b>
               </div>
               <time>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ''}</time>
-              <button type="button" aria-label={`More options for ${item.title}`} onClick={event => event.stopPropagation()}><MoreVertical/></button>
+              <div className="recent-actions" onClick={event => event.stopPropagation()}>
+                {Number(item.user_id) === Number(user.user_id) && <>
+                  <button type="button" aria-label={`More options for ${item.title}`} aria-expanded={actionMenuProjectId === item.id} onClick={() => setActionMenuProjectId(current => current === item.id ? null : item.id)}><MoreVertical/></button>
+                  {actionMenuProjectId === item.id && <div className="recent-action-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={() => { setManagedProject(item); setActionMenuProjectId(null); }}>Edit</button>
+                    <button type="button" role="menuitem" className="delete" onClick={async () => {
+                      if (!window.confirm(`Delete “${item.title}”? This cannot be undone.`)) return;
+                      try { await onDeleteProject(item.id); setActionMenuProjectId(null); }
+                      catch (error) { alert(error.message || "Unable to delete project."); }
+                    }}>Delete</button>
+                  </div>}
+                </>}
+              </div>
             </article>
           );
         })}
       </section>
+      {projectModal && <ProjectCollectionModal
+        title={projectModal === "trending" ? "Trending Projects" : projectModal === "recent" ? "Recently Uploaded Projects" : `Projects from ${previousYear}`}
+        projects={projectModal === "trending" ? allTrendingProjects : projectModal === "recent" ? projects : allLastYearProjects}
+        onLike={onLike}
+        onBookmark={onBookmark}
+        onOpen={onOpen}
+        onClose={() => setProjectModal(null)}
+      />}
+      {managedProject && <ProjectManagementModal project={managedProject} onClose={() => setManagedProject(null)} onUpdateProject={onUpdateProject} onDeleteProject={onDeleteProject}/>}
     </>
   );
 }
@@ -392,21 +451,34 @@ export default function Dashboard() {
   }, [projects, search]);
 
   // Like / bookmark
-  const toggle = (id, key) => {
-    setProjects((items) =>
-      items.map((project) =>
-        project.id === id
-          ? {
-              ...project,
-              [key]: !project[key],
-            }
-          : project,
-      ),
-    );
-  };
+  const onLike = async (id) => {
+    const project = projects.find(item => item.id === id);
+    if (!project) return;
 
-  const onLike = (id) => {
-    toggle(id, "liked");
+    const previousValue = project.liked;
+    const previousCount = Number(project.favorite_count || 0);
+    const updateFavoriteState = (liked, favoriteCount) => {
+      const updateProject = item => item.id === id
+        ? { ...item, liked, favorite_count: favoriteCount }
+        : item;
+
+      setProjects(items => items.map(updateProject));
+      setSelectedProject(current => current ? updateProject(current) : current);
+    };
+
+    const optimisticCount = Math.max(0, previousCount + (previousValue ? -1 : 1));
+    updateFavoriteState(!previousValue, optimisticCount);
+
+    try {
+      const result = await toggleFavorite(id);
+      const liked = Boolean(result.favorited);
+      const confirmedCount = Math.max(0, previousCount + (liked === previousValue ? 0 : liked ? 1 : -1));
+      updateFavoriteState(liked, confirmedCount);
+    } catch (error) {
+      updateFavoriteState(previousValue, previousCount);
+      console.error("Unable to toggle favorite:", error);
+      alert(error.message || "Unable to update favorite.");
+    }
   };
 
   const onBookmark = async (id) => {
@@ -435,6 +507,23 @@ export default function Dashboard() {
     }
   };
 
+  const onUpdateProject = async (id, changes) => {
+    await updateProject(id, changes);
+    const updatedProject = normalizeProject(await getProject(id));
+    setProjects(items => items.map(project => project.id === id ? updatedProject : project));
+    setSelectedProject(current => current?.id === id ? updatedProject : current);
+    return updatedProject;
+  };
+
+  const onDeleteProject = async id => {
+    await deleteProject(id);
+    setProjects(items => items.filter(project => project.id !== id));
+    if (selectedProjectId === id) {
+      setSelectedProjectId(null);
+      setSelectedProject(null);
+    }
+  };
+
   // Navigation
   const navigate = (page) => {
     setSelectedProjectId(null);
@@ -453,6 +542,8 @@ export default function Dashboard() {
       onLike={onLike}
       onBookmark={onBookmark}
       onOpen={setSelectedProjectId}
+      onUpdateProject={onUpdateProject}
+      onDeleteProject={onDeleteProject}
       user={user}
     />
   );
@@ -518,7 +609,7 @@ export default function Dashboard() {
       bio: user.bio || "",
     };
     const ownedProjects = projects.filter(project => Number(project.user_id) === Number(user.user_id));
-    content = <ProfileView projects={ownedProjects} profile={profile} onProfileChange={updated => { setUser(updated); localStorage.setItem("projectSphereUser", JSON.stringify(updated)); }} onLike={onLike} onOpen={setSelectedProjectId} onUpload={() => setActive("upload")}/>;
+    content = <ProfileView projects={ownedProjects} profile={profile} onProfileChange={updated => { setUser(updated); localStorage.setItem("projectSphereUser", JSON.stringify(updated)); }} onLike={onLike} onOpen={setSelectedProjectId} onUpload={() => setActive("upload")} onUpdateProject={onUpdateProject} onDeleteProject={onDeleteProject}/>;
   }
 
   // Upload project
@@ -527,7 +618,7 @@ export default function Dashboard() {
       <UploadProjectView
         user={user}
         onCancel={() => setActive("dashboard")}
-        onUpload={async (projectData) => {
+        onUpload={async (projectData, collaborators = []) => {
           console.log("Sending project to PHP backend...");
 
           try {
@@ -558,14 +649,37 @@ export default function Dashboard() {
             if (!response.ok || !data.success) {
               console.error("Upload failed:", data);
 
-              alert(data.message || "Project could not be uploaded.");
+              const fieldError = data.errors && Object.values(data.errors)[0];
+              alert(fieldError || data.message || "Project could not be uploaded.");
 
               return;
             }
 
             console.log("Project saved to database:", data);
 
-            alert("Project uploaded successfully!");
+            const projectId = Number(data.data?.project_id);
+            const addedCollaborators = [];
+            let collaboratorError = null;
+
+            if (projectId && collaborators.length) {
+              try {
+                for (const collaborator of collaborators) {
+                  const added = await addCollaborator({ projectId, ...collaborator });
+                  addedCollaborators.push(added);
+                }
+              } catch (error) {
+                collaboratorError = error;
+                await Promise.allSettled(addedCollaborators.map(collaborator =>
+                  removeCollaborator({ projectId, userId: collaborator.user_id }),
+                ));
+              }
+            }
+
+            if (collaboratorError) {
+              alert(`Project uploaded, but collaborators could not be saved: ${collaboratorError.message}`);
+            } else {
+              alert("Project uploaded successfully!");
+            }
 
             const result = await listProjects({ limit: 50 });
             setProjects((result.projects || []).map(normalizeProject));

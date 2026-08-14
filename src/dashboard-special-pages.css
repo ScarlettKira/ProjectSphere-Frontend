@@ -375,6 +375,8 @@
   }
 }
 
+.upload-validation-message{max-width:760px;margin:0 auto 14px;color:#b42318;font-size:14px;font-weight:600;text-align:right}
+
 @media (max-width: 760px) {
   .history-mode .dash-topbar,
   .bookmarks-mode .dash-topbar {
@@ -903,3 +905,5 @@
 .portfolio-heading{margin-top:22px;padding-bottom:12px}.portfolio-heading h2{font-size:26px}.portfolio-heading p{font-size:14px}.profile-reference-layout .profile-projects{margin-top:24px;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.profile-reference-layout .profile-project-card>img{height:165px}.profile-reference-layout .profile-project-card>div{min-height:165px;padding:14px 18px}.profile-reference-layout .profile-project-card h2{margin:14px 0 8px}.profile-launch-card{min-height:360px}
 @media(max-width:1000px){.profile-mode .dash-layout{grid-template-columns:240px minmax(0,1fr)}.profile-overview-grid{grid-template-columns:1fr}.profile-main-card,.profile-side-card{min-height:auto}.profile-reference-layout .profile-projects{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.profile-mode .dash-topbar{height:auto;grid-template-columns:1fr;padding:18px}.profile-mode .dash-layout{display:block;height:auto}.profile-mode .dash-main{height:auto;margin-top:0;padding:24px 18px 60px}.profile-heading{grid-template-columns:1fr}.profile-reference-layout .profile-portrait{margin:auto}.profile-reference-layout .profile-projects{grid-template-columns:1fr}}
+.profile-reference-layout .profile-card-menu{right:12px;top:12px;width:34px;height:34px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.9);color:#777}.profile-card-menu svg{width:20px;height:20px}.profile-project-modal form{max-height:90vh;overflow-y:auto}.profile-project-modal select{width:100%;height:44px;padding:0 13px;border:1px solid #aab2bd;border-radius:8px;background:#fff;font:400 15px Inter}.profile-project-actions{display:flex;align-items:center;justify-content:space-between;gap:14px}.profile-project-modal .profile-project-delete{padding:11px 18px;border:0;border-radius:8px;background:#fee2e2;color:#b42318;font-weight:700}.profile-project-error{margin:0;color:#b42318;font-size:14px;font-weight:600}
+.profile-action-menu{position:absolute;z-index:12;right:12px;top:48px;width:112px;padding:6px;display:grid;gap:2px;border:1px solid #dce2e8;border-radius:10px;background:#fff;box-shadow:0 10px 28px rgba(20,30,45,.18)}.profile-action-menu button{padding:8px 10px;border:0;border-radius:7px;background:transparent;color:#263244;text-align:left;font-weight:600}.profile-action-menu button:hover{background:#eef6ff}.profile-action-menu button.delete{color:#b42318}.profile-action-menu button.delete:hover{background:#fff0f0}

@@ -5,12 +5,13 @@ export default function ProjectDetailView({ project, onLike, onBookmark, onBack 
     ? new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' }).format(new Date(project.createdAt))
     : '';
   const technologies = project.tags?.slice(1) || [];
+  const favoriteCount = Number(project.favorite_count || 0);
 
   return <section className="project-detail-view">
     <button className="detail-back" type="button" onClick={onBack} aria-label="Back to projects"><ArrowLeft/></button>
     <article className="detail-hero">
       <img src={project.image} alt={project.title}/>
-      <div className="detail-hero-copy"><div className="detail-meta"><span>{project.tags?.[0] || 'Project'}</span>{createdDate && <time><CalendarDays/> {createdDate}</time>}</div><h1>{project.title}</h1><p>{project.tagline || project.description}</p><div className="detail-actions"><button className="like" onClick={() => onLike(project.id)} aria-label="Like project"><Heart fill={project.liked ? 'currentColor' : 'white'}/></button><button className={project.bookmarked ? 'saved' : ''} onClick={() => onBookmark(project.id)} aria-label="Bookmark project"><Bookmark fill={project.bookmarked ? 'currentColor' : 'none'}/></button></div></div>
+      <div className="detail-hero-copy"><div className="detail-meta"><span>{project.tags?.[0] || 'Project'}</span>{createdDate && <time><CalendarDays/> {createdDate}</time>}</div><h1>{project.title}</h1><p>{project.tagline || project.description}</p><div className="detail-actions"><button className={`like ${project.liked ? 'active' : ''}`} onClick={() => onLike(project.id)} aria-label={`${project.liked ? 'Remove like from' : 'Like'} project. ${favoriteCount} ${favoriteCount === 1 ? 'like' : 'likes'}`} aria-pressed={project.liked}><Heart fill={project.liked ? 'currentColor' : 'white'}/><span>{favoriteCount}</span></button><button className={project.bookmarked ? 'saved' : ''} onClick={() => onBookmark(project.id)} aria-label="Bookmark project"><Bookmark fill={project.bookmarked ? 'currentColor' : 'none'}/></button></div></div>
     </article>
 
     <div className="detail-columns"><div className="detail-primary">

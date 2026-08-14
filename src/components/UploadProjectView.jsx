@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpDown, Bold, Check, ChevronDown, CloudUpload, IndentDecrease, IndentIncrease, Italic, Link, List, Minus, Plus, Redo2, Search, Strikethrough, Trash2, Underline, Undo2, UsersRound } from 'lucide-react';
 
 const semestersByBatch = {
@@ -39,7 +39,11 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
   const [showBulletStyles, setShowBulletStyles] = useState(false);
   const [showLineSpacing, setShowLineSpacing] = useState(false);
   const [descriptionLineSpacing, setDescriptionLineSpacing] = useState('1');
-  const update = event => setForm(current => ({ ...current, [event.target.name]: event.target.value }));
+  const [validationMessage, setValidationMessage] = useState('');
+  const update = event => {
+    setForm(current => ({ ...current, [event.target.name]: event.target.value }));
+    setValidationMessage('');
+  };
   const addTag = () => {
     const value = tag.trim();
     if (value && !form.tags.includes(value)) setForm(current => ({ ...current, tags: [...current.tags, value] }));
@@ -48,11 +52,17 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
   const addMember = event => {
     if (event.key !== 'Enter' || !memberQuery.trim()) return;
     event.preventDefault();
-    setMembers(current => [...current, { id: Date.now(), name: memberQuery.split('@')[0], email: memberQuery, role: 'Developer' }]);
+    const member = memberQuery.trim();
+    setMembers(current => current.some(item => item.identifier.toLowerCase() === member.toLowerCase())
+      ? current
+      : [...current, { id: Date.now(), name: member.split('@')[0], identifier: member, role: 'Developer' }]);
     setMemberQuery('');
   };
   const chooseGallery = event => setGallery(current => [...current, ...Array.from(event.target.files).slice(0, 5 - current.length)]);
-  const syncDescription = () => setForm(current => ({ ...current, description: descriptionEditor.current?.innerText || '' }));
+  const syncDescription = () => {
+    setForm(current => ({ ...current, description: descriptionEditor.current?.innerText || '' }));
+    setValidationMessage('');
+  };
   const refreshFormats = () => {
     const formats = ['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList', 'justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'];
     setActiveFormats(formats.filter(command => document.queryCommandState(command)));
@@ -130,7 +140,36 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
       setActiveFormats([]);
     } else refreshFormats();
   };
+  const validateStep = currentStep => {
+    if (currentStep === 1 && !form.title.trim()) {
+      setValidationMessage('Project title is required.');
+      return false;
+    }
+    if (currentStep === 1 && !form.description.trim()) {
+      setValidationMessage('Project description is required.');
+      return false;
+    }
+    if (currentStep === 2 && !form.category) {
+      setValidationMessage('Please select a project category.');
+      return false;
+    }
+    if (currentStep === 3 && !form.semester) {
+      setValidationMessage('Please select a semester.');
+      return false;
+    }
+    setValidationMessage('');
+    return true;
+  };
+  const goNext = () => {
+    if (validateStep(step)) setStep(current => current + 1);
+  };
   const submit = () => {
+    const invalidStep = [1, 2, 3].find(currentStep => !validateStep(currentStep));
+    if (invalidStep) {
+      setStep(invalidStep);
+      return;
+    }
+
     const projectData = new FormData();
     projectData.append('title', form.title.trim());
     projectData.append('tagline', form.tagline.trim());
@@ -146,7 +185,10 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
     if (thumbnail) projectData.append('image', thumbnail);
     gallery.forEach(file => projectData.append('gallery_images[]', file));
 
-    return onUpload(projectData);
+    return onUpload(projectData, members.map(member => ({
+      member: member.identifier,
+      role: member.role,
+    })));
   };
 
   return <section className="upload-project-view">
@@ -184,7 +226,7 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
         </div><div ref={descriptionEditor} className="description-editor" contentEditable role="textbox" aria-label="Project description" aria-multiline="true" data-placeholder="Describe about your project..." onFocus={startDescriptionEditing} onInput={syncDescription} onKeyUp={refreshFormats} onMouseUp={refreshFormats}/></div></UploadField>
       </>}
       {step === 2 && <>
-        <UploadField label="Category"><select name="category" value={form.category} onChange={update}>
+        <UploadField label="Category"><select name="category" value={form.category} onChange={update} required aria-invalid={!form.category && Boolean(validationMessage)}>
           <option value="">Select a category</option>
           <optgroup label="Software Development">
             <option value="2">Web Development</option><option value="2">Frontend Development</option><option value="2">Backend Development</option><option value="2">Full-Stack Development</option><option value="3">Mobile App Development</option><option value="10">Desktop Application Development</option><option value="10">Game Development</option><option value="10">Software Engineering</option><option value="2">API Development</option>
@@ -199,29 +241,46 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
             <option value="4">UI/UX Design</option><option value="4">Human-Computer Interaction</option><option value="10">AR/VR Development</option><option value="10">Quantum Computing</option><option value="10">Information Systems</option><option value="10">IT Support and Services</option><option value="10">Research and Innovation</option>
           </optgroup>
         </select></UploadField>
-        <UploadField label="Project Thumbnail"><label className="upload-dropzone"><input type="file" accept="image/*" onChange={event => setThumbnail(event.target.files[0] || null)}/>{thumbnail ? <img src={URL.createObjectURL(thumbnail)} alt="Selected project thumbnail"/> : <><CloudUpload/><span>Select a photo or drag and drop here...</span></>}</label></UploadField>
+        <UploadField label="Project Thumbnail"><label className="upload-dropzone"><input type="file" accept="image/*" onChange={event => setThumbnail(event.target.files[0] || null)}/>{thumbnail ? <FilePreview file={thumbnail} alt="Selected project thumbnail"/> : <><CloudUpload/><span>Select a photo or drag and drop here...</span></>}</label></UploadField>
         <UploadField label="Tech Stack/Tags"><div className="tag-input"><input value={tag} onChange={event => setTag(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTag(); } }} placeholder="e.g., HTML, Javascript, Java"/><button type="button" onClick={addTag} aria-label="Add tag"><Plus/></button></div><div className="upload-tags">{form.tags.map(item => <button type="button" key={item} onClick={() => setForm(current => ({ ...current, tags: current.tags.filter(tagItem => tagItem !== item) }))}>{item} ×</button>)}</div></UploadField>
       </>}
       {step === 3 && <>
         <h2>Project Members</h2>
         <UploadField label="Find members by Username"><label className="member-search"><Search/><input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} onKeyDown={addMember} placeholder="E.g,roll_number@miit.edu.mm"/></label></UploadField>
-        <div className={`active-members ${members.length ? '' : 'empty'}`}><h3>Active Members</h3>{members.length === 0 && <div className="active-members-empty"><UsersRound aria-hidden="true"/><strong>No active members</strong><p>Search by username or email to add a collaborator.</p></div>}{members.map(member => <article key={member.id}><b>{member.name.slice(0, 2).toUpperCase()}</b><div><strong>{member.name}</strong><small>{member.email}</small></div><select value={member.role} onChange={event => setMembers(current => current.map(item => item.id === member.id ? { ...item, role: event.target.value } : item))}><option>Developer</option><option>UI Designer</option><option>Project Lead</option></select><button type="button" onClick={() => setMembers(current => current.filter(item => item.id !== member.id))} aria-label={`Remove ${member.name}`}><Trash2/></button></article>)}</div>
+        <div className={`active-members ${members.length ? '' : 'empty'}`}><h3>Active Members</h3>{members.length === 0 && <div className="active-members-empty"><UsersRound aria-hidden="true"/><strong>No active members</strong><p>Search by username or email to add a collaborator.</p></div>}{members.map(member => <article key={member.id}><b>{member.name.slice(0, 2).toUpperCase()}</b><div><strong>{member.name}</strong><small>{member.identifier}</small></div><select value={member.role} onChange={event => setMembers(current => current.map(item => item.id === member.id ? { ...item, role: event.target.value } : item))}><option>Developer</option><option>UI Designer</option><option>Project Lead</option></select><button type="button" onClick={() => setMembers(current => current.filter(item => item.id !== member.id))} aria-label={`Remove ${member.name}`}><Trash2/></button></article>)}</div>
         <UploadField label="Semester"><select className="upload-semester" name="semester" value={form.semester} onChange={update} required><option value="">Select a semester</option>{availableSemesters.map(semester => <option key={semester} value={semester}>Semester {semester}</option>)}</select></UploadField>
       </>}
       {step === 4 && <>
         <div className="gallery-heading"><h2>Gallery Screenshot</h2><small>up to 5 images</small></div>
-        <div className="gallery-picker"><button type="button" onClick={() => galleryInput.current?.click()}><Plus/></button><input ref={galleryInput} type="file" accept="image/*" multiple onChange={chooseGallery}/>{gallery.map((file, index) => <img key={`${file.name}-${index}`} src={URL.createObjectURL(file)} alt={`Gallery selection ${index + 1}`}/>)}</div>
+        <div className="gallery-picker"><button type="button" onClick={() => galleryInput.current?.click()}><Plus/></button><input ref={galleryInput} type="file" accept="image/*" multiple onChange={chooseGallery}/>{gallery.map((file, index) => <FilePreview key={`${file.name}-${file.lastModified}-${index}`} file={file} alt={`Gallery selection ${index + 1}`}/>)}</div>
         <UploadField label={<>Live Demo / Repository <em>(optional)</em></>}><input name="repository" value={form.repository} onChange={update} placeholder="https://..."/></UploadField>
         <UploadField label={<>Demo Video URL <em>(optional)</em></>}><input name="video" value={form.video} onChange={update} placeholder="https://..."/></UploadField>
       </>}
     </div>
 
-    <footer className="upload-controls"><button type="button" className="upload-secondary" onClick={step === 1 ? onCancel : () => setStep(current => current - 1)}>{step === 1 ? 'Cancel' : 'Previous'}</button><button type="button" className="upload-next" disabled={step === 3 && !form.semester} onClick={step === 4 ? submit : () => setStep(current => current + 1)}>{step === 4 ? 'Upload' : 'Next'}</button></footer>
+    {validationMessage && <p className="upload-validation-message" role="alert">{validationMessage}</p>}
+    <footer className="upload-controls"><button type="button" className="upload-secondary" onClick={step === 1 ? onCancel : () => { setValidationMessage(''); setStep(current => current - 1); }}>{step === 1 ? 'Cancel' : 'Previous'}</button><button type="button" className="upload-next" onClick={step === 4 ? submit : goNext}>{step === 4 ? 'Upload' : 'Next'}</button></footer>
   </section>;
 }
 
 function UploadField({ label, children }) {
   return <div className="upload-field"><span>{label}</span>{children}</div>;
+}
+
+function FilePreview({ file, alt }) {
+  const [source, setSource] = useState('');
+
+  useEffect(() => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => setSource(String(reader.result || '')));
+    reader.readAsDataURL(file);
+
+    return () => {
+      if (reader.readyState === FileReader.LOADING) reader.abort();
+    };
+  }, [file]);
+
+  return source ? <img src={source} alt={alt}/> : null;
 }
 
 function FormatButton({ label, command, activeFormats, onFormat, children }) {
