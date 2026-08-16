@@ -29,7 +29,8 @@ function currentUser(): ?array
     }
 
     $stmt = db()->prepare(
-        'SELECT user_id, username, email, profile_image, bio, created_at
+        'SELECT user_id, username, email, profile_image, bio,
+                batch, birthday, address, created_at
          FROM users
          WHERE user_id = ?'
     );

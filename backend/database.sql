@@ -20,6 +20,11 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL,
     profile_image VARCHAR(255) DEFAULT NULL,
     bio TEXT DEFAULT NULL,
+    department VARCHAR(120) DEFAULT NULL,
+    roll_number VARCHAR(80) DEFAULT NULL,
+    batch VARCHAR(255) DEFAULT NULL,
+    birthday DATE DEFAULT NULL,
+    address VARCHAR(255) DEFAULT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -41,6 +46,8 @@ CREATE TABLE projects (
     demo_video_url VARCHAR(500) DEFAULT NULL,
     image VARCHAR(255) DEFAULT NULL,
     gallery_images JSON DEFAULT NULL,
+    batch_year SMALLINT UNSIGNED NULL,
+    semester TINYINT UNSIGNED NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     status ENUM('public','private') NOT NULL DEFAULT 'public',
@@ -55,6 +62,7 @@ CREATE TABLE projects (
 
     INDEX idx_projects_user (user_id),
     INDEX idx_projects_category (category_id),
+    INDEX idx_projects_batch_semester (batch_year, semester),
     INDEX idx_projects_status_created (status, created_at),
     FULLTEXT INDEX ft_projects_search (title, tagline, description, technologies_used)
 ) ENGINE=InnoDB;

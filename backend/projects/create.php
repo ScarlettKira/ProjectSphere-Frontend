@@ -18,6 +18,14 @@ $description = cleanString($data['description'] ?? '');
 $categoryId = (int) ($data['category_id'] ?? 0);
 $technologies = cleanString($data['technologies_used'] ?? '');
 $status = cleanString($data['status'] ?? 'public');
+$semester = cleanString($data['semester'] ?? '');
+
+$batchStmt = db()->prepare('SELECT batch FROM users WHERE user_id = ?');
+$batchStmt->execute([$userId]);
+$userBatch = cleanString($batchStmt->fetchColumn() ?: '');
+preg_match('/\b(20\d{2})\b/', $userBatch, $batchMatch);
+$batchYear = isset($batchMatch[1]) ? (int) $batchMatch[1] : 0;
+$semesterCounts = [2018 => 10, 2019 => 10, 2021 => 9, 2022 => 8, 2023 => 6, 2024 => 4, 2025 => 2];
 
 $errors = [];
 if ($title === '' || strlen($title) > 180) {
@@ -31,6 +39,11 @@ if ($categoryId < 1) {
 }
 if (!in_array($status, ['public', 'private'], true)) {
     $errors['status'] = 'Status must be public or private.';
+}
+if (!isset($semesterCounts[$batchYear])) {
+    $errors['batch_year'] = 'Your profile must have a supported batch before uploading a project.';
+} elseif (!ctype_digit($semester) || (int) $semester < 1 || (int) $semester > $semesterCounts[$batchYear]) {
+    $errors['semester'] = 'Select a valid semester for your batch.';
 }
 
 $githubLink = validateUrlOrNull($data['github_link'] ?? null);
@@ -85,8 +98,8 @@ if (isset($_FILES['gallery_images']['name']) && is_array($_FILES['gallery_images
 $stmt = db()->prepare(
     'INSERT INTO projects
     (user_id, category_id, title, tagline, description, technologies_used,
-     github_link, demo_link, demo_video_url, image, gallery_images, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+     github_link, demo_link, demo_video_url, image, gallery_images, batch_year, semester, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 );
 
 $stmt->execute([
@@ -101,6 +114,8 @@ $stmt->execute([
     $demoVideoUrl,
     $thumbnail,
     $galleryPaths ? json_encode($galleryPaths) : null,
+    $batchYear,
+    (int) $semester,
     $status,
 ]);
 

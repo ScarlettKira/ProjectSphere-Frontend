@@ -11,6 +11,7 @@ success([
         'POST auth/login.php',
         'POST auth/logout.php',
         'GET auth/me.php',
+        'POST auth/update.php',
         'GET categories/index.php',
         'GET projects/index.php',
         'GET projects/show.php?id=1',

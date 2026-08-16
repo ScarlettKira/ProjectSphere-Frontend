@@ -55,6 +55,8 @@ SELECT
     p.demo_video_url,
     p.image,
     p.gallery_images,
+    p.batch_year,
+    p.semester,
     p.created_at,
     p.updated_at,
     p.status,

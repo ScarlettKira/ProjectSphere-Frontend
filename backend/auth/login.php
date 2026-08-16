@@ -95,7 +95,10 @@ $sql = "
         email,
         password,
         profile_image,
-        bio
+        bio,
+        batch,
+        birthday,
+        address
     FROM users
     WHERE username = ? OR email = ?
     LIMIT 1
@@ -178,7 +181,10 @@ echo json_encode([
         "username" => $user["username"],
         "email" => $user["email"],
         "profile_image" => $user["profile_image"],
-        "bio" => $user["bio"]
+        "bio" => $user["bio"],
+        "batch" => $user["batch"],
+        "birthday" => $user["birthday"],
+        "address" => $user["address"]
     ]
 ]);
 

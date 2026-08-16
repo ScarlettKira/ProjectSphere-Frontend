@@ -13,7 +13,7 @@ const semestersByBatch = {
 const semesterNames = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 function getUserBatchYear(user) {
-  const candidates = [user?.batch, user?.classYear, user?.class_year, user?.rollNumber, user?.roll_number, user?.username, user?.email];
+  const candidates = [user?.batch, user?.classYear, user?.class_year];
   for (const candidate of candidates) {
     const match = String(candidate || '').match(/\b(20\d{2})\b/);
     if (match && semestersByBatch[Number(match[1])]) return Number(match[1]);
@@ -23,7 +23,9 @@ function getUserBatchYear(user) {
 
 export default function UploadProjectView({ onCancel, onUpload, user }) {
   const batchYear = getUserBatchYear(user);
-  const availableSemesters = semesterNames.slice(0, semestersByBatch[batchYear] || semesterNames.length);
+  const availableSemesters = semesterNames
+    .slice(0, semestersByBatch[batchYear] || semesterNames.length)
+    .map((label, index) => ({ value: String(index + 1), label }));
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({ title: '', tagline: '', description: '', category: '', semester: '', tags: ['Figma', 'Python', 'React'], repository: '', video: '' });
   const [tag, setTag] = useState('');
@@ -248,7 +250,7 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
         <h2>Project Members</h2>
         <UploadField label="Find members by Username"><label className="member-search"><Search/><input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} onKeyDown={addMember} placeholder="E.g,roll_number@miit.edu.mm"/></label></UploadField>
         <div className={`active-members ${members.length ? '' : 'empty'}`}><h3>Active Members</h3>{members.length === 0 && <div className="active-members-empty"><UsersRound aria-hidden="true"/><strong>No active members</strong><p>Search by username or email to add a collaborator.</p></div>}{members.map(member => <article key={member.id}><b>{member.name.slice(0, 2).toUpperCase()}</b><div><strong>{member.name}</strong><small>{member.identifier}</small></div><select value={member.role} onChange={event => setMembers(current => current.map(item => item.id === member.id ? { ...item, role: event.target.value } : item))}><option>Developer</option><option>UI Designer</option><option>Project Lead</option></select><button type="button" onClick={() => setMembers(current => current.filter(item => item.id !== member.id))} aria-label={`Remove ${member.name}`}><Trash2/></button></article>)}</div>
-        <UploadField label="Semester"><select className="upload-semester" name="semester" value={form.semester} onChange={update} required><option value="">Select a semester</option>{availableSemesters.map(semester => <option key={semester} value={semester}>Semester {semester}</option>)}</select></UploadField>
+        <UploadField label="Semester"><select className="upload-semester" name="semester" value={form.semester} onChange={update} required><option value="">Select a semester</option>{availableSemesters.map(semester => <option key={semester.value} value={semester.value}>Semester {semester.label}</option>)}</select></UploadField>
       </>}
       {step === 4 && <>
         <div className="gallery-heading"><h2>Gallery Screenshot</h2><small>up to 5 images</small></div>

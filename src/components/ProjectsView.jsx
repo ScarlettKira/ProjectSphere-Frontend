@@ -17,6 +17,7 @@ const batchOptions = Object.entries(semesterCounts)
   .flatMap(([year, semesterCount]) => Array.from({ length: semesterCount }, (_, index) => index + 1).map(semester => ({
     id: `${year}-${semester}`,
     year: Number(year),
+    semester: String(semester),
     label: `Batch ${year} Semester ${romanNumerals[semester - 1]}`,
   })));
 
@@ -51,8 +52,11 @@ export default function ProjectsView({ projects, onLike, onBookmark, onOpen }) {
   const [batchOpen, setBatchOpen] = useState(false);
   const matchingBatches = batchOptions.filter(option => option.label.toLowerCase().includes(batchQuery.toLowerCase().trim()));
   const visibleProjects = useMemo(() => projects.filter(project => {
-    const projectYear = project.createdAt ? new Date(project.createdAt).getFullYear() : null;
-    return matchesCategory(project, category) && (!batch || projectYear === batch.year);
+    const matchesBatch = !batch || (
+      Number(project.batch_year) === batch.year
+      && String(project.semester || '') === batch.semester
+    );
+    return matchesCategory(project, category) && matchesBatch;
   }), [projects, category, batch]);
 
   return <section className="projects-view">

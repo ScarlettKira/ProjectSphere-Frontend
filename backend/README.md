@@ -5,6 +5,7 @@ This backend matches the supplied Project Sphere ER diagram and UI screens.
 ## Included features
 
 - Register, login, logout, and current user session
+- Authenticated user profile updates, including profile-image upload
 - Project listing, search, category filter, details, create, update, and delete
 - Project thumbnail and up to five gallery images
 - Bookmarks using `saved_projects`
@@ -43,7 +44,9 @@ This backend matches the supplied Project Sphere ER diagram and UI screens.
    - `uploads/projects`
    - `uploads/profiles`
 
-6. Test:
+6. For an existing database, run `migrations/001_add_user_profile_fields.sql` once.
+
+7. Test:
    `http://localhost/project_sphere_backend/`
 
 ## Important database note

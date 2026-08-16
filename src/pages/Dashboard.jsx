@@ -22,6 +22,7 @@ import { deleteProject, getProject, listProjects, updateProject } from "../api/p
 import { toggleBookmark } from "../api/bookmarks.js";
 import { toggleFavorite } from "../api/favorites.js";
 import { addCollaborator, removeCollaborator } from "../api/collaborators.js";
+import { updateProfile } from "../api/auth.js";
 import { API_BASE_URL } from "../api/client.js";
 import logo from "../assets/logo.png";
 import "../dashboard.css";
@@ -524,6 +525,24 @@ export default function Dashboard() {
     }
   };
 
+  const onProfileChange = async draft => {
+    const saved = await updateProfile(draft);
+    const updated = {
+      ...user,
+      ...draft,
+      ...saved,
+      name: saved.full_name || saved.name || saved.username || draft.name,
+      classYear: String(saved.batch ?? saved.classYear ?? draft.classYear ?? ""),
+      rollNumber: saved.roll_number || saved.rollNumber || draft.rollNumber || "",
+      birthday: saved.birthday || draft.birthday || "",
+      avatar: saved.profile_image ? resolveBackendAsset(saved.profile_image) : draft.avatar || "",
+    };
+    delete updated.profileImageFile;
+    setUser(updated);
+    localStorage.setItem("projectSphereUser", JSON.stringify(updated));
+    return updated;
+  };
+
   // Navigation
   const navigate = (page) => {
     setSelectedProjectId(null);
@@ -609,7 +628,7 @@ export default function Dashboard() {
       bio: user.bio || "",
     };
     const ownedProjects = projects.filter(project => Number(project.user_id) === Number(user.user_id));
-    content = <ProfileView projects={ownedProjects} profile={profile} onProfileChange={updated => { setUser(updated); localStorage.setItem("projectSphereUser", JSON.stringify(updated)); }} onLike={onLike} onOpen={setSelectedProjectId} onUpload={() => setActive("upload")} onUpdateProject={onUpdateProject} onDeleteProject={onDeleteProject}/>;
+    content = <ProfileView projects={ownedProjects} profile={profile} onProfileChange={onProfileChange} onLike={onLike} onOpen={setSelectedProjectId} onUpload={() => setActive("upload")} onUpdateProject={onUpdateProject} onDeleteProject={onDeleteProject}/>;
   }
 
   // Upload project

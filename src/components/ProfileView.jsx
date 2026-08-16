@@ -5,14 +5,24 @@ import EditProfileModal from './EditProfileModal.jsx';
 export default function ProfileView({ projects, profile, onProfileChange, onLike, onOpen, onUpload, onUpdateProject, onDeleteProject }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(profile);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
   const [managedProject, setManagedProject] = useState(null);
   const [actionMenuProjectId, setActionMenuProjectId] = useState(null);
   const birthday = profile.birthday ? new Date(`${profile.birthday}T00:00:00`) : null;
   const totalLikes = projects.reduce((total, project) => total + Number(project.favorite_count || 0), 0);
-  const save = event => {
+  const save = async event => {
     event.preventDefault();
-    onProfileChange(draft);
-    setEditing(false);
+    setProfileSaving(true);
+    setProfileError('');
+    try {
+      await onProfileChange(draft);
+      setEditing(false);
+    } catch (error) {
+      setProfileError(error.message || 'Unable to update profile.');
+    } finally {
+      setProfileSaving(false);
+    }
   };
 
   return <section className="profile-view profile-reference-layout">
@@ -53,7 +63,7 @@ export default function ProfileView({ projects, profile, onProfileChange, onLike
       <button type="button" className="profile-launch-card" onClick={onUpload}><b><Plus/></b><strong>Launch New Project</strong><span>Launch your next big idea with the Project Sphere community.</span></button>
     </div>
 
-    {editing && <EditProfileModal draft={draft} setDraft={setDraft} onSave={save} onClose={() => setEditing(false)}/>}
+    {editing && <EditProfileModal draft={draft} setDraft={setDraft} onSave={save} onClose={() => setEditing(false)} saving={profileSaving} error={profileError}/>}
     {managedProject && <ProjectManagementModal project={managedProject} onClose={() => setManagedProject(null)} onUpdateProject={onUpdateProject} onDeleteProject={onDeleteProject}/>}
   </section>;
 }
