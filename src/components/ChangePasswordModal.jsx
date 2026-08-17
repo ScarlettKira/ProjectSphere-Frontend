@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { changePassword } from "../api/auth.js";
 
 function ChangePasswordModal({ onClose }) {
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [visibleFields, setVisibleFields] = useState({
     currentPassword: false,
     newPassword: false,
@@ -13,11 +15,13 @@ function ChangePasswordModal({ onClose }) {
     setVisibleFields((fields) => ({ ...fields, [field]: !fields[field] }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const password = formData.get("newPassword");
-    const confirmPassword = formData.get("confirmPassword");
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const currentPassword = String(formData.get("currentPassword") || "");
+    const password = String(formData.get("newPassword") || "");
+    const confirmPassword = String(formData.get("confirmPassword") || "");
 
     if (password !== confirmPassword) {
       setIsError(true);
@@ -25,8 +29,30 @@ function ChangePasswordModal({ onClose }) {
       return;
     }
 
+    if (currentPassword === password) {
+      setIsError(true);
+      setMessage("New password must be different from the current password.");
+      return;
+    }
+
+    setIsSaving(true);
     setIsError(false);
-    setMessage("Password details are valid. Connect this form to the backend to save the change.");
+    setMessage("");
+
+    try {
+      await changePassword({
+        current_password: currentPassword,
+        new_password: password,
+        confirm_password: confirmPassword,
+      });
+      form.reset();
+      setMessage("Password updated successfully.");
+    } catch (error) {
+      setIsError(true);
+      setMessage(error.message || "Unable to update password.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -76,8 +102,8 @@ function ChangePasswordModal({ onClose }) {
           {message && <p className={`password-form-message ${isError ? "password-form-error" : ""}`}>{message}</p>}
 
           <div className="password-form-actions">
-            <button type="button" className="cancel-password-button" onClick={onClose}>Cancel</button>
-            <button type="submit" className="save-password-button">Update Password</button>
+            <button type="button" className="cancel-password-button" onClick={onClose} disabled={isSaving}>Cancel</button>
+            <button type="submit" className="save-password-button" disabled={isSaving}>{isSaving ? "Updating..." : "Update Password"}</button>
           </div>
         </form>
       </section>

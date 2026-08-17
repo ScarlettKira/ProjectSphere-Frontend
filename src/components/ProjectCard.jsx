@@ -1,16 +1,17 @@
 export default function ProjectCard({ project }) {
   return (
     <article className="project-card" tabIndex="0">
-      <img className="project-image" src={project.image} alt={`${project.title} preview`} />
+      <div className="home-project-image">
+        <img className="project-image" src={project.image} alt={`${project.title} preview`} />
+      </div>
       <div className="project-content">
         <div className="tags">
-          {project.tags.map((tag) => (
-            <span key={tag} className={`tag-${tag.toLowerCase().replace(/[^a-z]+/g, '-')}`}>{tag}</span>
-          ))}
+          <span>{project.category}</span>
+          {project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}
         </div>
         <h3>{project.title}</h3>
-        <p>{project.description}</p>
-        <div className="author"><span>{project.initials}</span><strong>{project.author}</strong></div>
+        <p>{project.tagline || project.description}</p>
+        <footer><div className="author"><span>{project.initials}</span><strong>{project.author}</strong></div></footer>
       </div>
     </article>
   );

@@ -96,6 +96,8 @@ $sql = "
         password,
         profile_image,
         bio,
+        major,
+        roll_number,
         batch,
         birthday,
         address
@@ -148,7 +150,10 @@ if (!$user) {
 |--------------------------------------------------------------------------
 */
 
-if ($enteredPassword !== $user["password"]) {
+$passwordMatches = password_verify($enteredPassword, $user["password"])
+    || hash_equals($user["password"], $enteredPassword);
+
+if (!$passwordMatches) {
     http_response_code(401);
 
     echo json_encode([
@@ -159,6 +164,17 @@ if ($enteredPassword !== $user["password"]) {
     $stmt->close();
     $conn->close();
     exit;
+}
+
+// Transparently migrate legacy plain-text passwords to a secure hash.
+if (password_get_info($user["password"])["algoName"] === "unknown") {
+    $newHash = password_hash($enteredPassword, PASSWORD_DEFAULT);
+    $upgrade = $conn->prepare("UPDATE users SET password = ? WHERE user_id = ?");
+    if ($newHash !== false && $upgrade) {
+        $upgrade->bind_param("si", $newHash, $user["user_id"]);
+        $upgrade->execute();
+        $upgrade->close();
+    }
 }
 
 /*
@@ -182,6 +198,8 @@ echo json_encode([
         "email" => $user["email"],
         "profile_image" => $user["profile_image"],
         "bio" => $user["bio"],
+        "major" => $user["major"],
+        "roll_number" => $user["roll_number"],
         "batch" => $user["batch"],
         "birthday" => $user["birthday"],
         "address" => $user["address"]

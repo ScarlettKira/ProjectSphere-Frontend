@@ -38,14 +38,14 @@ function matchesCategory(project, category) {
   return tags.includes(category);
 }
 
-function ProjectTile({ project, onLike, onBookmark, onOpen }) {
+function ProjectTile({ project, onLike, onBookmark, onOpen, isGuest }) {
   return <article className="project-tile clickable-card" role="button" tabIndex="0" onClick={() => onOpen(project.id)} onKeyDown={event => { if (event.key === 'Enter') onOpen(project.id); }}>
-    <div className="project-tile-image"><img src={project.image} alt={project.title}/><button className={project.bookmarked ? 'bookmarked' : ''} aria-label={`Bookmark ${project.title}`} onClick={event => { event.stopPropagation(); onBookmark(project.id); }}>{project.bookmarked ? <BookmarkCheck fill="currentColor"/> : <Bookmark/>}</button></div>
-    <div className="project-tile-body"><div className="tags"><span>{project.tags?.[0] || 'Other'}</span>{project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label={`Like ${project.title}`} onClick={event => { event.stopPropagation(); onLike(project.id); }}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div>
+    <div className="project-tile-image"><img src={project.image} alt={project.title}/><button className={project.bookmarked ? 'bookmarked' : ''} aria-label={isGuest ? 'Log in to bookmark projects' : `Bookmark ${project.title}`} title={isGuest ? 'Log in to bookmark projects' : undefined} disabled={isGuest} onClick={event => { event.stopPropagation(); onBookmark(project.id); }}>{project.bookmarked ? <BookmarkCheck fill="currentColor"/> : <Bookmark/>}</button></div>
+    <div className="project-tile-body"><div className="tags"><span>{project.tags?.[0] || 'Other'}</span>{project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}</div><h3>{project.title}</h3><p>{project.tagline || project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label={`Like ${project.title}`} onClick={event => { event.stopPropagation(); onLike(project.id); }}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div>
   </article>;
 }
 
-export default function ProjectsView({ projects, onLike, onBookmark, onOpen }) {
+export default function ProjectsView({ projects, onLike, onBookmark, onOpen, isGuest = false }) {
   const [category, setCategory] = useState('all');
   const [batch, setBatch] = useState(null);
   const [batchQuery, setBatchQuery] = useState('');
@@ -74,7 +74,7 @@ export default function ProjectsView({ projects, onLike, onBookmark, onOpen }) {
         {!matchingBatches.length && <p>No matching batch</p>}
       </div>}
     </div>
-    <div className="project-grid">{visibleProjects.map(project => <ProjectTile key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen}/>)}</div>
+    <div className="project-grid">{visibleProjects.map(project => <ProjectTile key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen} isGuest={isGuest}/>)}</div>
     {!visibleProjects.length && <p className="empty">No projects found in this category.</p>}
   </section>;
 }

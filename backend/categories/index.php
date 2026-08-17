@@ -9,7 +9,7 @@ requireMethod('GET');
 $rows = db()->query(
     'SELECT category_id, category_name
      FROM categories
-     ORDER BY category_name'
+     ORDER BY category_name = "Other" ASC, category_id ASC'
 )->fetchAll();
 
 success(['categories' => $rows]);

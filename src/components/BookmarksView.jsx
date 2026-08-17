@@ -21,14 +21,14 @@ function matchesCategory(project, category) {
 function SavedProjectCard({ project, onLike, onBookmark, onOpen }) {
   return <article className="bookmark-card clickable-card" role="button" tabIndex="0" onClick={() => onOpen(project.id)} onKeyDown={event => { if (event.key === 'Enter') onOpen(project.id); }}>
     <div className="bookmark-card-image"><img src={project.image} alt={project.title}/><button aria-label={`Remove ${project.title} from bookmarks`} onClick={event => { event.stopPropagation(); onBookmark(project.id); }}><Bookmark fill="currentColor"/></button></div>
-    <div className="bookmark-card-body"><div className="tags"><span>{project.tags?.[0] || 'Other'}</span>{project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}</div><h3>{project.title}</h3><p>{project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label={`Like ${project.title}`} onClick={event => { event.stopPropagation(); onLike(project.id); }}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div>
+    <div className="bookmark-card-body"><div className="tags"><span>{project.tags?.[0] || 'Other'}</span>{project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}</div><h3>{project.title}</h3><p>{project.tagline || project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label={`Like ${project.title}`} onClick={event => { event.stopPropagation(); onLike(project.id); }}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div>
   </article>;
 }
 
 export default function BookmarksView({ projects, onLike, onBookmark, onOpen, onBrowseProjects, query }) {
   const [category, setCategory] = useState('all');
   const visibleProjects = useMemo(() => projects.filter(project => {
-    const text = `${project.title} ${project.description} ${project.author} ${project.tags.join(' ')}`.toLowerCase();
+    const text = `${project.title} ${project.tagline || ''} ${project.description} ${project.author} ${project.tags.join(' ')}`.toLowerCase();
     return project.bookmarked && text.includes(query.toLowerCase().trim()) && matchesCategory(project, category);
   }), [projects, query, category]);
 

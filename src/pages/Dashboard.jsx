@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   Bookmark,
@@ -7,6 +7,7 @@ import {
   Clock3,
   Folder,
   Heart,
+  LockKeyhole,
   MoreVertical,
   Search,
 } from "lucide-react";
@@ -22,7 +23,9 @@ import { deleteProject, getProject, listProjects, updateProject } from "../api/p
 import { toggleBookmark } from "../api/bookmarks.js";
 import { toggleFavorite } from "../api/favorites.js";
 import { addCollaborator, removeCollaborator } from "../api/collaborators.js";
-import { updateProfile } from "../api/auth.js";
+import { getCurrentUser, updateProfile } from "../api/auth.js";
+import { listNotifications, markNotificationsRead } from "../api/notifications.js";
+import { getDashboard } from "../api/dashboard.js";
 import { API_BASE_URL } from "../api/client.js";
 import logo from "../assets/logo.png";
 import "../dashboard.css";
@@ -55,6 +58,33 @@ const normalizeProject = (project) => ({
     return year ? `B-${year}` : '';
   })(),
 });
+
+const HISTORY_TTL = 24 * 60 * 60 * 1000;
+
+const CURRENT_SEMESTER_BY_BATCH = {
+  2021: 9,
+  2022: 8,
+  2023: 6,
+  2024: 4,
+  2025: 2,
+};
+
+function getHistoryStorageKey(user) {
+  return `projectSphereHistory:${user?.user_id || user?.username || "guest"}`;
+}
+
+function readProjectHistory(user) {
+  try {
+    const now = Date.now();
+    const entries = JSON.parse(localStorage.getItem(getHistoryStorageKey(user)) || "[]");
+    return Array.isArray(entries)
+      ? entries.filter(entry => Number(entry.projectId) > 0 && now - Number(entry.viewedAt) < HISTORY_TTL)
+      : [];
+  } catch (error) {
+    console.error("Unable to read project history:", error);
+    return [];
+  }
+}
 
 function getLoggedInUser() {
   try {
@@ -100,7 +130,6 @@ function getDisplayName(user) {
 
 function getUserSubtitle(user) {
   return (
-    user?.department ||
     user?.major ||
     user?.course ||
     user?.program ||
@@ -125,10 +154,11 @@ function getInitials(user) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function Topbar({ search, setSearch, user, onProfile, active, bookmarkQuery, setBookmarkQuery }) {
+function Topbar({ search, setSearch, user, onProfile, active, bookmarkQuery, setBookmarkQuery, historyFilter, setHistoryFilter, historyCategories, notifications, unreadCount, onToggleNotifications, notificationsOpen, onOpenNotification }) {
   const displayName = getDisplayName(user);
   const subtitle = getUserSubtitle(user);
   const initials = getInitials(user);
+  const avatar = user?.avatar || (user?.profile_image ? resolveBackendAsset(user.profile_image) : '');
 
   return (
     <header className="dash-topbar">
@@ -139,7 +169,7 @@ function Topbar({ search, setSearch, user, onProfile, active, bookmarkQuery, set
           <strong>SPHERE</strong>
         </div>
       </div>
-      {active === "bookmarks" ? <div className="bookmarks-topbar-heading"><h1>My Bookmarks</h1><p>Here is the collection of cosmic innovations &amp; academic breakthroughs...</p></div> : <label className="dash-search">
+      {active === "history" ? <div className="history-topbar-center"><h1>History</h1><div className="history-filters">{['All', ...historyCategories].map(category => <button key={category} className={historyFilter === category ? 'active' : ''} onClick={() => setHistoryFilter(category)}>{category}</button>)}</div></div> : active === "bookmarks" ? <div className="bookmarks-topbar-heading"><h1>My Bookmarks</h1><p>Here is the collection of cosmic innovations &amp; academic breakthroughs...</p></div> : <label className="dash-search">
         <Search size={20} />
         <input
           value={search}
@@ -147,18 +177,23 @@ function Topbar({ search, setSearch, user, onProfile, active, bookmarkQuery, set
           placeholder="Search for Projects, Users, or Tags..."
         />
       </label>}
-      <div className={active === "bookmarks" ? "bookmarks-topbar-actions" : ""}><div className="dash-user" role="button" tabIndex="0" onClick={onProfile} onKeyDown={event => { if (event.key === "Enter") onProfile(); }}>
-        <button className="bell" aria-label="Notifications">
+      <div className={active === "bookmarks" ? "bookmarks-topbar-actions" : ""}><div className="dash-user">
+        <div className="notification-center">
+        <button className="bell" aria-label={`${unreadCount} unread notifications`} aria-expanded={notificationsOpen} onClick={onToggleNotifications}>
           <Bell size={20} />
-          <i />
+          {unreadCount > 0 && <b className="notification-count">{unreadCount > 99 ? '99+' : unreadCount}</b>}
         </button>
+        {notificationsOpen && <section className="notification-menu" aria-label="Notifications">
+          <header><strong>Notifications</strong><span>{unreadCount ? `${unreadCount} new` : 'All caught up'}</span></header>
+          <div>{notifications.length ? notifications.map(notification => <button type="button" className={Number(notification.is_read) ? '' : 'unread'} key={notification.notification_id} onClick={() => onOpenNotification(notification)}><Heart fill="currentColor"/><span><strong>{notification.actor_name}</strong> liked <b>{notification.project_title}</b><small>{new Date(notification.created_at.replace(' ', 'T')).toLocaleString()}</small></span></button>) : <p>No notifications yet.</p>}</div>
+        </section>}
+        </div>
         <span className="vline" />
-        <b className="avatar">{initials}</b>
-        <div>
+        <button type="button" className="dash-profile-trigger" onClick={onProfile}>
+        <b className="avatar">{avatar ? <img src={avatar} alt=""/> : initials}</b><span>
           <strong>{displayName}</strong>
           <small>{subtitle}</small>
-        </div>
-        <ChevronDown size={18} />
+        </span><ChevronDown size={18} /></button>
       </div>{active === "bookmarks" && <label className="bookmarks-topbar-search"><Search/><input value={bookmarkQuery} onChange={event => setBookmarkQuery(event.target.value)} placeholder="Search saved projects..." aria-label="Search saved projects"/></label>}</div>
     </header>
   );
@@ -184,14 +219,16 @@ function Stat({ kind, badge, label, value }) {
   );
 }
 
-function Card({ project, onLike, onBookmark, onOpen }) {
+function Card({ project, onLike, onBookmark, onOpen, isGuest = false }) {
   return (
     <article className="dash-card clickable-card" role="button" tabIndex="0" onClick={() => onOpen(project.id)} onKeyDown={event => { if (event.key === "Enter") onOpen(project.id); }}>
       <div className="card-img">
         <img src={project.image} alt={project.title} />
         <button
           className={project.bookmarked ? "bookmarked" : ""}
-          aria-label="Toggle bookmark"
+          aria-label={isGuest ? "Log in to bookmark projects" : "Toggle bookmark"}
+          disabled={isGuest}
+          title={isGuest ? "Log in to bookmark projects" : undefined}
           onClick={(event) => { event.stopPropagation(); onBookmark(project.id); }}
         >
           {project.bookmarked ? <BookmarkCheck fill="currentColor" /> : <Bookmark />}
@@ -203,7 +240,7 @@ function Card({ project, onLike, onBookmark, onOpen }) {
           {project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}
         </div>
         <h3>{project.title}</h3>
-        <p>{project.description}</p>
+        <p>{project.tagline || project.description}</p>
         <footer>
           <b>{project.initials}</b>
           <strong>{project.author}</strong>
@@ -216,7 +253,7 @@ function Card({ project, onLike, onBookmark, onOpen }) {
   );
 }
 
-function ProjectCollectionModal({ title, projects, onLike, onBookmark, onOpen, onClose }) {
+function ProjectCollectionModal({ title, projects, onLike, onBookmark, onOpen, onClose, isGuest }) {
   useEffect(() => {
     const closeOnEscape = event => {
       if (event.key === "Escape") onClose();
@@ -231,25 +268,31 @@ function ProjectCollectionModal({ title, projects, onLike, onBookmark, onOpen, o
         <button className="project-collection-close" type="button" onClick={onClose} aria-label="Close project list">×</button>
         <header><h2 id="project-collection-title">{title}</h2></header>
         <div className="project-collection-content">
-          {projects.length ? <div className="cards">{projects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={id => { onClose(); onOpen(id); }}/>)}</div> : <p className="empty">No projects available.</p>}
+          {projects.length ? <div className="cards">{projects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={id => { onClose(); onOpen(id); }} isGuest={isGuest}/>)}</div> : <p className="empty">No projects available.</p>}
         </div>
       </section>
     </div>
   );
 }
 
-function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, onOpen, onUpdateProject, onDeleteProject, user }) {
+function DashboardOverview({ projects, allProjects, summary, search, onLike, onBookmark, onOpen, onUpdateProject, onDeleteProject, user, isGuest }) {
   const [projectModal, setProjectModal] = useState(null);
   const [actionMenuProjectId, setActionMenuProjectId] = useState(null);
   const [managedProject, setManagedProject] = useState(null);
   const displayName = getDisplayName(user);
-  const totalLikes = allProjects.reduce((total, project) => total + Number(project.favorite_count || 0), 0);
+  const totalLikes = Number(summary.total_likes || 0);
   const allTrendingProjects = [...projects].sort((a, b) => Number(b.favorite_count || 0) - Number(a.favorite_count || 0));
-  const trendingProjects = allTrendingProjects.slice(0, 3);
-  const previousYear = new Date().getFullYear() - 1;
-  const allLastYearProjects = projects.filter(project => project.createdAt && new Date(project.createdAt).getFullYear() === previousYear);
-  const lastYearProjects = allLastYearProjects.slice(0, 3);
-
+  const trendingProjects = allTrendingProjects;
+  const allLastSemesterProjects = projects.filter(project => {
+    const currentSemester = CURRENT_SEMESTER_BY_BATCH[Number(project.batch_year)];
+    return currentSemester > 1 && Number(project.semester) === currentSemester - 1;
+  });
+  const lastSemesterProjects = allLastSemesterProjects;
+  const recentlyUploadedProjects = projects.filter(project =>
+    Number(project.user_id) === Number(user.user_id),
+  );
+  const projectsThisMonth = Number(summary.projects_this_month || 0);
+  const likesThisWeek = Number(summary.likes_this_week || 0);
   return (
     <>
       <section className="welcome">
@@ -258,27 +301,27 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
         </h1>
         <p>Here is an overview of your academic journey and project impact.</p>
       </section>
-      <section className="stats">
+      <section className={`stats ${isGuest ? 'guest-stats' : ''}`}>
         <Stat
           kind="projects"
-          badge="+2 this month"
+          badge={`+${projectsThisMonth} this month`}
           label="Total Projects"
-          value={String(allProjects.length)}
+          value={String(summary.total_projects ?? allProjects.length)}
         />
-        <Stat
+        {!isGuest && <Stat
           kind="likes"
-          badge="+450 this week"
+          badge={`+${likesThisWeek} this week`}
           label="Total Likes"
           value={String(totalLikes)}
-        />
-        <Stat
+        />}
+        {!isGuest && <Stat
           kind="weekly"
           badge={`↗ ${trendingProjects.length} Projects`}
           label="The Projects of the Week"
           value="Explore"
-        />
+        />}
       </section>
-      <section className="dash-section">
+      <section className="dash-section dashboard-trending">
         <div className="section-head">
           <h2>Trending Projects</h2>
           <button type="button" onClick={() => setProjectModal("trending")}>
@@ -293,6 +336,7 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
               onLike={onLike}
               onBookmark={onBookmark}
               onOpen={onOpen}
+              isGuest={isGuest}
             />
           ))}
         </div>
@@ -301,15 +345,15 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
         )}
       </section>
       <section className="dash-section dashboard-last-year" onClick={event => {
-        if (event.target.closest(".section-head button")) setProjectModal("last-year");
+        if (event.target.closest(".section-head button")) setProjectModal("last-semester");
       }}>
-        <div className="section-head"><h2>Projects from last year</h2><button type="button">View all <span>→</span></button></div>
+        <div className="section-head"><h2>Projects from last semester</h2><button type="button">View all <span>→</span></button></div>
         <div className="cards">
-          {lastYearProjects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen}/>)}
+          {lastSemesterProjects.map(project => <Card key={project.id} project={project} onLike={onLike} onBookmark={onBookmark} onOpen={onOpen} isGuest={isGuest}/>)}
         </div>
-        {!lastYearProjects.length && <p className="empty">No projects from {previousYear}.</p>}
+        {!lastSemesterProjects.length && <p className="empty">No projects from last semester.</p>}
       </section>
-      <section className="dash-section recent">
+      {!isGuest && <section className="dash-section recent">
         <div className="section-head">
           <h2>
             <Clock3 /> Recently Uploaded Projects
@@ -325,7 +369,7 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
           <span>Date</span>
           <span>Action</span>
         </div>
-        {projects.slice(0, 5).map((item) => {
+        {recentlyUploadedProjects.slice(0, 5).map((item) => {
           return (
             <article className="recent-row recent-row-clickable" role="button" tabIndex="0" onClick={() => onOpen(item.id)} onKeyDown={event => { if (event.key === "Enter") onOpen(item.id); }} key={item.id}>
               <div className="recent-icon">
@@ -333,7 +377,7 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
               </div>
               <div>
                 <h3>{item.title}</h3>
-                <p>{item.description}</p>
+                <p>{item.tagline || item.description}</p>
               </div>
               <div className="chips">
                 <span>{item.tags?.[0] || 'Other'}</span>
@@ -358,14 +402,16 @@ function DashboardOverview({ projects, allProjects, search, onLike, onBookmark, 
             </article>
           );
         })}
-      </section>
+        {!recentlyUploadedProjects.length && <p className="empty">You have not uploaded any projects yet.</p>}
+      </section>}
       {projectModal && <ProjectCollectionModal
-        title={projectModal === "trending" ? "Trending Projects" : projectModal === "recent" ? "Recently Uploaded Projects" : `Projects from ${previousYear}`}
-        projects={projectModal === "trending" ? allTrendingProjects : projectModal === "recent" ? projects : allLastYearProjects}
+        title={projectModal === "trending" ? "Trending Projects" : projectModal === "recent" ? "Recently Uploaded Projects" : "Projects from last semester"}
+        projects={projectModal === "trending" ? allTrendingProjects : projectModal === "recent" ? recentlyUploadedProjects : allLastSemesterProjects}
         onLike={onLike}
         onBookmark={onBookmark}
         onOpen={onOpen}
         onClose={() => setProjectModal(null)}
+        isGuest={isGuest}
       />}
       {managedProject && <ProjectManagementModal project={managedProject} onClose={() => setManagedProject(null)} onUpdateProject={onUpdateProject} onDeleteProject={onDeleteProject}/>}
     </>
@@ -380,9 +426,95 @@ export default function Dashboard() {
 
   // Get logged-in backend user
   const [user, setUser] = useState(() => getLoggedInUser());
+  const isGuest = !user?.user_id || user?.role === "guest";
+  const [projectHistory, setProjectHistory] = useState(() => readProjectHistory(getLoggedInUser()));
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationAlert, setNotificationAlert] = useState("");
+  const lastNotificationId = useRef(null);
+
+  useEffect(() => {
+    if (!user?.user_id) return undefined;
+    let cancelled = false;
+    getCurrentUser()
+      .then(currentUser => {
+        if (cancelled || !currentUser) return;
+        const updatedUser = { ...user, ...currentUser };
+        setUser(updatedUser);
+        localStorage.setItem("projectSphereUser", JSON.stringify(updatedUser));
+      })
+      .catch(error => console.error('Unable to refresh current user:', error));
+    return () => { cancelled = true; };
+  }, [user?.user_id]);
+
+  useEffect(() => {
+    if (!user?.user_id) return undefined;
+    let cancelled = false;
+    lastNotificationId.current = null;
+    const refresh = async () => {
+      try {
+        const result = await listNotifications();
+        if (cancelled) return;
+        const nextUnread = Number(result.unread_count || 0);
+        const newest = result.notifications?.[0];
+        const newestId = Number(newest?.notification_id || 0);
+        if (lastNotificationId.current !== null && newestId > lastNotificationId.current) {
+          setNotificationAlert(newest ? `${newest.actor_name} liked ${newest.project_title}` : 'You have a new notification.');
+          refreshDashboardSummary();
+        }
+        lastNotificationId.current = Math.max(lastNotificationId.current || 0, newestId);
+        setNotifications(result.notifications || []);
+        setUnreadCount(nextUnread);
+      } catch (error) {
+        console.error('Unable to load notifications:', error);
+      }
+    };
+    refresh();
+    const interval = window.setInterval(refresh, 15000);
+    return () => { cancelled = true; window.clearInterval(interval); };
+  }, [user?.user_id]);
+
+  useEffect(() => {
+    if (!notificationAlert) return undefined;
+    const timer = window.setTimeout(() => setNotificationAlert(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notificationAlert]);
+
+  useEffect(() => {
+    const current = readProjectHistory(user);
+    setProjectHistory(current);
+    localStorage.setItem(getHistoryStorageKey(user), JSON.stringify(current));
+  }, [user]);
+
+  useEffect(() => {
+    if (!projectHistory.length) return undefined;
+    const nextExpiry = Math.min(...projectHistory.map(entry => Number(entry.viewedAt) + HISTORY_TTL));
+    const timer = window.setTimeout(() => {
+      const current = readProjectHistory(user);
+      setProjectHistory(current);
+      localStorage.setItem(getHistoryStorageKey(user), JSON.stringify(current));
+    }, Math.max(0, nextExpiry - Date.now()) + 50);
+    return () => window.clearTimeout(timer);
+  }, [projectHistory, user]);
 
   const [projects, setProjects] = useState([]);
   const [projectsError, setProjectsError] = useState("");
+  const [dashboardSummary, setDashboardSummary] = useState({});
+
+  const refreshDashboardSummary = async () => {
+    if (!user?.user_id) return;
+    try {
+      const result = await getDashboard();
+      setDashboardSummary(result.summary || {});
+    } catch (error) {
+      console.error('Unable to load dashboard summary:', error);
+    }
+  };
+
+  useEffect(() => {
+    refreshDashboardSummary();
+  }, [user?.user_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -479,6 +611,8 @@ export default function Dashboard() {
       updateFavoriteState(previousValue, previousCount);
       console.error("Unable to toggle favorite:", error);
       alert(error.message || "Unable to update favorite.");
+    } finally {
+      await refreshDashboardSummary();
     }
   };
 
@@ -523,6 +657,7 @@ export default function Dashboard() {
       setSelectedProjectId(null);
       setSelectedProject(null);
     }
+    await refreshDashboardSummary();
   };
 
   const onProfileChange = async draft => {
@@ -549,6 +684,52 @@ export default function Dashboard() {
     setActive(page);
   };
 
+  const openProject = id => {
+    const projectId = Number(id);
+    const next = [
+      { projectId, viewedAt: Date.now() },
+      ...projectHistory.filter(entry => Number(entry.projectId) !== projectId),
+    ];
+    setProjectHistory(next);
+    localStorage.setItem(getHistoryStorageKey(user), JSON.stringify(next));
+    setSelectedProjectId(projectId);
+  };
+
+  const removeHistoryProject = id => {
+    const next = projectHistory.filter(entry => Number(entry.projectId) !== Number(id));
+    setProjectHistory(next);
+    localStorage.setItem(getHistoryStorageKey(user), JSON.stringify(next));
+  };
+
+  const clearProjectHistory = () => {
+    setProjectHistory([]);
+    localStorage.removeItem(getHistoryStorageKey(user));
+  };
+
+  const toggleNotifications = async () => {
+    const willOpen = !notificationsOpen;
+    setNotificationsOpen(willOpen);
+    if (willOpen && unreadCount) {
+      try {
+        await markNotificationsRead();
+        setUnreadCount(0);
+        setNotifications(items => items.map(item => ({ ...item, is_read: 1 })));
+      } catch (error) {
+        console.error('Unable to mark notifications as read:', error);
+      }
+    }
+  };
+
+  const openNotification = notification => {
+    setNotificationsOpen(false);
+    openProject(notification.project_id);
+  };
+
+  const historyProjects = projectHistory
+    .map(entry => projects.find(project => project.id === Number(entry.projectId)))
+    .filter(Boolean);
+  const historyCategories = [...new Set(historyProjects.map(project => project.tags?.[0] || 'Other'))];
+
   // =========================
   // PAGE CONTENT
   // =========================
@@ -557,13 +738,15 @@ export default function Dashboard() {
     <DashboardOverview
       projects={shown}
       allProjects={projects}
+      summary={dashboardSummary}
       search={search}
       onLike={onLike}
       onBookmark={onBookmark}
-      onOpen={setSelectedProjectId}
+      onOpen={openProject}
       onUpdateProject={onUpdateProject}
       onDeleteProject={onDeleteProject}
       user={user}
+      isGuest={isGuest}
     />
   );
 
@@ -578,7 +761,8 @@ export default function Dashboard() {
         projects={shown}
         onLike={onLike}
         onBookmark={onBookmark}
-        onOpen={setSelectedProjectId}
+        onOpen={openProject}
+        isGuest={isGuest}
       />
     );
   }
@@ -590,7 +774,7 @@ export default function Dashboard() {
         projects={projects}
         onLike={onLike}
         onBookmark={onBookmark}
-        onOpen={setSelectedProjectId}
+        onOpen={openProject}
         onBrowseProjects={() => setActive("projects")}
         query={bookmarkQuery}
         setQuery={setBookmarkQuery}
@@ -607,10 +791,12 @@ export default function Dashboard() {
   if (active === "history") {
     content = (
       <HistoryView
-        projects={projects}
+        history={historyProjects}
         filter={historyFilter}
         setFilter={setHistoryFilter}
-        onOpen={setSelectedProjectId}
+        onOpen={openProject}
+        onRemove={removeHistoryProject}
+        onClear={clearProjectHistory}
       />
     );
   }
@@ -619,8 +805,8 @@ export default function Dashboard() {
     const profile = {
       ...user,
       name: getDisplayName(user),
-      rollNumber: user.rollNumber || user.roll_number || user.username || "Student",
-      department: user.department || user.major || "Computer Science Engineering",
+      rollNumber: user.rollNumber || user.roll_number || "",
+      major: user.major || "",
       classYear: user.classYear || user.class_year || user.batch || "",
       birthday: user.birthday || user.date_of_birth || "",
       address: user.address || "",
@@ -628,7 +814,7 @@ export default function Dashboard() {
       bio: user.bio || "",
     };
     const ownedProjects = projects.filter(project => Number(project.user_id) === Number(user.user_id));
-    content = <ProfileView projects={ownedProjects} profile={profile} onProfileChange={onProfileChange} onLike={onLike} onOpen={setSelectedProjectId} onUpload={() => setActive("upload")} onUpdateProject={onUpdateProject} onDeleteProject={onDeleteProject}/>;
+    content = <ProfileView projects={ownedProjects} profile={profile} onProfileChange={onProfileChange} onLike={onLike} onOpen={openProject} onUpload={() => setActive("upload")} onUpdateProject={onUpdateProject} onDeleteProject={onDeleteProject}/>;
   }
 
   // Upload project
@@ -642,7 +828,7 @@ export default function Dashboard() {
 
           try {
             const response = await fetch(
-              "http://localhost/project_sphere_backend/projects/create.php",
+              `${API_BASE_URL}/projects/create.php`,
               {
                 method: "POST",
                 credentials: "include",
@@ -702,6 +888,7 @@ export default function Dashboard() {
 
             const result = await listProjects({ limit: 50 });
             setProjects((result.projects || []).map(normalizeProject));
+            await refreshDashboardSummary();
 
             setActive("projects");
           } catch (error) {
@@ -711,6 +898,11 @@ export default function Dashboard() {
         }}
       />
     );
+  }
+
+  if (isGuest && ["upload", "bookmarks", "history"].includes(active)) {
+    const feature = active === "upload" ? "upload projects" : active === "bookmarks" ? "view bookmarks" : "view history";
+    content = <section className="guest-auth-required"><LockKeyhole/><h2>You have to log in first</h2><p>Log in to {feature}.</p><button type="button" onClick={() => window.location.assign('/login')}>Go to Login</button></section>;
   }
 
   // =========================
@@ -737,7 +929,9 @@ export default function Dashboard() {
   // =========================
 
   const specialMode =
-    active === "settings"
+    selectedProjectId
+      ? "detail-mode"
+      : active === "settings"
       ? "settings-mode"
       : active === "upload"
         ? "upload-mode"
@@ -745,9 +939,7 @@ export default function Dashboard() {
           ? "history-mode"
           : active === "bookmarks"
             ? "bookmarks-mode"
-            : selectedProjectId
-              ? "detail-mode"
-              : active === "profile"
+            : active === "profile"
                 ? "profile-mode"
               : "";
 
@@ -757,13 +949,14 @@ export default function Dashboard() {
 
   return (
     <div className={`dash-page ${specialMode}`}>
-      <Topbar search={search} setSearch={setSearch} user={user} onProfile={() => navigate("profile")} active={active} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery} />
+      <Topbar search={search} setSearch={setSearch} user={user} onProfile={() => navigate("profile")} active={selectedProjectId ? "detail" : active} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery} historyFilter={historyFilter} setHistoryFilter={setHistoryFilter} historyCategories={historyCategories} notifications={notifications} unreadCount={unreadCount} notificationsOpen={notificationsOpen} onToggleNotifications={toggleNotifications} onOpenNotification={openNotification} />
 
       <div className="dash-layout">
         <DashboardSidebar active={active} onNavigate={navigate} user={user} />
 
         <main className="dash-main">{content}</main>
       </div>
+      {notificationAlert && <div className="notification-alert" role="alert"><Bell/><span>{notificationAlert}</span></div>}
     </div>
   );
 }

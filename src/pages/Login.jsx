@@ -5,11 +5,17 @@ import planet from '../assets/planet.png';
 export default function Login({ setToast }) {
   const navigate = useNavigate();
 
-  const finishLogin = (message, isGuest = false) => {
-    sessionStorage.setItem('project-sphere-session-type', isGuest ? 'guest' : 'member');
-    setToast(message);
-    navigate('/dashboard', { state: { isGuest } });
-  };
+  const finishLogin = (message, user) => {
+  const isGuest = user?.role === "guest";
+
+  sessionStorage.setItem(
+    "project-sphere-session-type",
+    isGuest ? "guest" : "member"
+  );
+
+  setToast(message);
+  navigate("/dashboard", { state: { isGuest } });
+};
 
   return (
     <main className="login-page">

@@ -11,6 +11,8 @@ $data = requestData();
 
 $username = cleanString($data['username'] ?? '');
 $email = strtolower(cleanString($data['email'] ?? ''));
+$major = cleanString($data['major'] ?? '');
+$rollNumber = cleanString($data['roll_number'] ?? '');
 $batch = cleanString($data['batch'] ?? '');
 $birthday = cleanString($data['birthday'] ?? '');
 $address = cleanString($data['address'] ?? '');
@@ -19,6 +21,8 @@ $bio = cleanString($data['bio'] ?? '');
 $errors = [];
 if (strlen($username) < 3 || strlen($username) > 80) $errors['username'] = 'Name must be 3–80 characters.';
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors['email'] = 'A valid email is required.';
+if ($major === '' || strlen($major) > 120) $errors['major'] = 'Major is required and must be at most 120 characters.';
+if ($rollNumber === '' || strlen($rollNumber) > 80) $errors['roll_number'] = 'Roll number is required and must be at most 80 characters.';
 if ($batch === '' || strlen($batch) > 255) $errors['batch'] = 'Batch is required and must be at most 255 characters.';
 $birthDate = DateTimeImmutable::createFromFormat('!Y-m-d', $birthday);
 if (!$birthDate || $birthDate->format('Y-m-d') !== $birthday || $birthDate > new DateTimeImmutable('today')) $errors['birthday'] = 'A valid birthday is required.';
@@ -43,12 +47,12 @@ if (isset($_FILES['profile_image']) && ($_FILES['profile_image']['error'] ?? UPL
 $stmt = db()->prepare(
     'UPDATE users
      SET username = ?, email = ?, profile_image = ?, bio = ?,
-         batch = ?, birthday = ?, address = ?
+         major = ?, roll_number = ?, batch = ?, birthday = ?, address = ?
      WHERE user_id = ?'
 );
 $stmt->execute([
     $username, $email, $profileImage, $bio ?: null,
-    $batch, $birthday, $address ?: null, $userId,
+    $major, $rollNumber, $batch, $birthday, $address ?: null, $userId,
 ]);
 
 $_SESSION['username'] = $username;

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpDown, Bold, Check, ChevronDown, CloudUpload, IndentDecrease, IndentIncrease, Italic, Link, List, Minus, Plus, Redo2, Search, Strikethrough, Trash2, Underline, Undo2, UsersRound } from 'lucide-react';
+import { listCategories } from '../api/categories.js';
+import { searchUsers } from '../api/users.js';
 
 const semestersByBatch = {
   2018: 10,
@@ -28,11 +30,16 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
     .map((label, index) => ({ value: String(index + 1), label }));
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({ title: '', tagline: '', description: '', category: '', semester: '', tags: ['Figma', 'Python', 'React'], repository: '', video: '' });
+  const [categories, setCategories] = useState([]);
+  const [categoriesError, setCategoriesError] = useState('');
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [tag, setTag] = useState('');
   const [thumbnail, setThumbnail] = useState(null);
   const [gallery, setGallery] = useState([]);
   const [members, setMembers] = useState([]);
   const [memberQuery, setMemberQuery] = useState('');
+  const [memberSuggestions, setMemberSuggestions] = useState([]);
+  const [membersLoading, setMembersLoading] = useState(false);
   const galleryInput = useRef(null);
   const descriptionEditor = useRef(null);
   const descriptionSelection = useRef(null);
@@ -42,6 +49,28 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
   const [showLineSpacing, setShowLineSpacing] = useState(false);
   const [descriptionLineSpacing, setDescriptionLineSpacing] = useState('1');
   const [validationMessage, setValidationMessage] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    listCategories()
+      .then(result => {
+        if (!cancelled) {
+          const orderedCategories = [...(result?.categories || [])]
+            .sort((first, second) => Number(first.category_id) - Number(second.category_id));
+          setCategories(orderedCategories);
+        }
+      })
+      .catch(error => {
+        if (!cancelled) setCategoriesError(error.message || 'Unable to load categories.');
+      })
+      .finally(() => {
+        if (!cancelled) setCategoriesLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, []);
+
   const update = event => {
     setForm(current => ({ ...current, [event.target.name]: event.target.value }));
     setValidationMessage('');
@@ -51,14 +80,41 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
     if (value && !form.tags.includes(value)) setForm(current => ({ ...current, tags: [...current.tags, value] }));
     setTag('');
   };
-  const addMember = event => {
-    if (event.key !== 'Enter' || !memberQuery.trim()) return;
-    event.preventDefault();
-    const member = memberQuery.trim();
-    setMembers(current => current.some(item => item.identifier.toLowerCase() === member.toLowerCase())
+  useEffect(() => {
+    const query = memberQuery.trim();
+    if (step !== 3 || query.length < 2) {
+      setMemberSuggestions([]);
+      setMembersLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setMembersLoading(true);
+    const timer = window.setTimeout(() => {
+      searchUsers(query)
+        .then(result => {
+          if (!cancelled) setMemberSuggestions((result.users || []).filter(candidate =>
+            !members.some(member => Number(member.id) === Number(candidate.user_id)),
+          ));
+        })
+        .catch(() => { if (!cancelled) setMemberSuggestions([]); })
+        .finally(() => { if (!cancelled) setMembersLoading(false); });
+    }, 250);
+
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [memberQuery, members, step]);
+
+  const selectMember = candidate => {
+    setMembers(current => current.some(item => Number(item.id) === Number(candidate.user_id))
       ? current
-      : [...current, { id: Date.now(), name: member.split('@')[0], identifier: member, role: 'Developer' }]);
+      : [...current, { id: Number(candidate.user_id), name: candidate.username, identifier: candidate.email || candidate.username, role: 'Developer' }]);
     setMemberQuery('');
+    setMemberSuggestions([]);
+  };
+  const addMember = event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (memberSuggestions[0]) selectMember(memberSuggestions[0]);
   };
   const chooseGallery = event => setGallery(current => [...current, ...Array.from(event.target.files).slice(0, 5 - current.length)]);
   const syncDescription = () => {
@@ -228,27 +284,17 @@ export default function UploadProjectView({ onCancel, onUpload, user }) {
         </div><div ref={descriptionEditor} className="description-editor" contentEditable role="textbox" aria-label="Project description" aria-multiline="true" data-placeholder="Describe about your project..." onFocus={startDescriptionEditing} onInput={syncDescription} onKeyUp={refreshFormats} onMouseUp={refreshFormats}/></div></UploadField>
       </>}
       {step === 2 && <>
-        <UploadField label="Category"><select name="category" value={form.category} onChange={update} required aria-invalid={!form.category && Boolean(validationMessage)}>
-          <option value="">Select a category</option>
-          <optgroup label="Software Development">
-            <option value="2">Web Development</option><option value="2">Frontend Development</option><option value="2">Backend Development</option><option value="2">Full-Stack Development</option><option value="3">Mobile App Development</option><option value="10">Desktop Application Development</option><option value="10">Game Development</option><option value="10">Software Engineering</option><option value="2">API Development</option>
-          </optgroup>
-          <optgroup label="Data and Artificial Intelligence">
-            <option value="1">Artificial Intelligence</option><option value="1">Machine Learning</option><option value="1">Deep Learning</option><option value="5">Data Science</option><option value="5">Data Analytics</option><option value="5">Big Data</option><option value="1">Natural Language Processing</option><option value="1">Computer Vision</option><option value="6">Robotics</option>
-          </optgroup>
-          <optgroup label="Infrastructure and Security">
-            <option value="10">Cloud Computing</option><option value="10">DevOps</option><option value="8">Cybersecurity</option><option value="10">Network Engineering</option><option value="10">Database Management</option><option value="10">System Administration</option><option value="9">Internet of Things (IoT)</option><option value="7">Embedded Systems</option><option value="10">Blockchain</option>
-          </optgroup>
-          <optgroup label="Design and Emerging Technology">
-            <option value="4">UI/UX Design</option><option value="4">Human-Computer Interaction</option><option value="10">AR/VR Development</option><option value="10">Quantum Computing</option><option value="10">Information Systems</option><option value="10">IT Support and Services</option><option value="10">Research and Innovation</option>
-          </optgroup>
+        <UploadField label="Category"><select name="category" value={form.category} onChange={update} required disabled={categoriesLoading || Boolean(categoriesError)} aria-invalid={!form.category && Boolean(validationMessage)}>
+          <option value="">{categoriesLoading ? 'Loading categories...' : 'Select a category'}</option>
+          {categories.map(category => <option key={category.category_id} value={category.category_id}>{category.category_name}</option>)}
         </select></UploadField>
+        {categoriesError && <p className="upload-validation-message" role="alert">{categoriesError}</p>}
         <UploadField label="Project Thumbnail"><label className="upload-dropzone"><input type="file" accept="image/*" onChange={event => setThumbnail(event.target.files[0] || null)}/>{thumbnail ? <FilePreview file={thumbnail} alt="Selected project thumbnail"/> : <><CloudUpload/><span>Select a photo or drag and drop here...</span></>}</label></UploadField>
         <UploadField label="Tech Stack/Tags"><div className="tag-input"><input value={tag} onChange={event => setTag(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTag(); } }} placeholder="e.g., HTML, Javascript, Java"/><button type="button" onClick={addTag} aria-label="Add tag"><Plus/></button></div><div className="upload-tags">{form.tags.map(item => <button type="button" key={item} onClick={() => setForm(current => ({ ...current, tags: current.tags.filter(tagItem => tagItem !== item) }))}>{item} ×</button>)}</div></UploadField>
       </>}
       {step === 3 && <>
         <h2>Project Members</h2>
-        <UploadField label="Find members by Username"><label className="member-search"><Search/><input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} onKeyDown={addMember} placeholder="E.g,roll_number@miit.edu.mm"/></label></UploadField>
+        <UploadField label="Find members by Username"><div className="member-search-wrap"><label className="member-search"><Search/><input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} onKeyDown={addMember} placeholder="Type at least 2 characters" autoComplete="off" role="combobox" aria-expanded={Boolean(memberQuery.trim().length >= 2)} aria-controls="member-suggestions"/></label>{memberQuery.trim().length >= 2 && <div className="member-suggestions" id="member-suggestions" role="listbox">{membersLoading ? <p>Searching members...</p> : memberSuggestions.length ? memberSuggestions.map(candidate => <button type="button" role="option" key={candidate.user_id} onClick={() => selectMember(candidate)}><b>{candidate.username.slice(0, 2).toUpperCase()}</b><span><strong>{candidate.username}</strong><small>{candidate.email}</small></span></button>) : <p>No matching members found.</p>}</div>}</div></UploadField>
         <div className={`active-members ${members.length ? '' : 'empty'}`}><h3>Active Members</h3>{members.length === 0 && <div className="active-members-empty"><UsersRound aria-hidden="true"/><strong>No active members</strong><p>Search by username or email to add a collaborator.</p></div>}{members.map(member => <article key={member.id}><b>{member.name.slice(0, 2).toUpperCase()}</b><div><strong>{member.name}</strong><small>{member.identifier}</small></div><select value={member.role} onChange={event => setMembers(current => current.map(item => item.id === member.id ? { ...item, role: event.target.value } : item))}><option>Developer</option><option>UI Designer</option><option>Project Lead</option></select><button type="button" onClick={() => setMembers(current => current.filter(item => item.id !== member.id))} aria-label={`Remove ${member.name}`}><Trash2/></button></article>)}</div>
         <UploadField label="Semester"><select className="upload-semester" name="semester" value={form.semester} onChange={update} required><option value="">Select a semester</option>{availableSemesters.map(semester => <option key={semester.value} value={semester.value}>Semester {semester.label}</option>)}</select></UploadField>
       </>}

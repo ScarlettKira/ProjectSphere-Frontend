@@ -6,9 +6,9 @@ import {
   UserRound,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../api/client.js";
 
-const LOGIN_API =
-  "http://localhost/project_sphere_backend/auth/login.php";
+const LOGIN_API = `${API_BASE_URL}/auth/login.php`;
 
 export default function LoginForm({ onLogin }) {
   const navigate = useNavigate();

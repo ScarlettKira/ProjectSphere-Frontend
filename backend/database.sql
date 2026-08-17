@@ -6,6 +6,7 @@ USE project_sphere;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS collaborators;
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS favorited_projects;
 DROP TABLE IF EXISTS saved_projects;
 DROP TABLE IF EXISTS projects;
@@ -20,7 +21,7 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL,
     profile_image VARCHAR(255) DEFAULT NULL,
     bio TEXT DEFAULT NULL,
-    department VARCHAR(120) DEFAULT NULL,
+    major VARCHAR(120) DEFAULT NULL,
     roll_number VARCHAR(80) DEFAULT NULL,
     batch VARCHAR(255) DEFAULT NULL,
     birthday DATE DEFAULT NULL,
@@ -124,6 +125,21 @@ CREATE TABLE collaborators (
     INDEX idx_collaborator_project (project_id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE notifications (
+    notification_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    recipient_user_id INT UNSIGNED NOT NULL,
+    actor_user_id INT UNSIGNED NOT NULL,
+    project_id INT UNSIGNED NOT NULL,
+    type VARCHAR(40) NOT NULL DEFAULT 'project_like',
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_notification_recipient FOREIGN KEY (recipient_user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_notification_actor FOREIGN KEY (actor_user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_notification_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE,
+    INDEX idx_notifications_recipient_read_created (recipient_user_id, is_read, created_at)
+) ENGINE=InnoDB;
+
 INSERT INTO categories (category_name) VALUES
 ('Artificial Intelligence'),
 ('Web Development'),
@@ -134,6 +150,8 @@ INSERT INTO categories (category_name) VALUES
 ('Engineering'),
 ('Cybersecurity'),
 ('Internet of Things'),
+('Software Development'),
+('Game Development'),
 ('Other');
 
 -- Demo user password is: Password123!

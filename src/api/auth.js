@@ -16,13 +16,18 @@ export const logout = async () => getResponseData(await apiRequest('auth/logout.
 
 export const getCurrentUser = async () => getResponseData(await apiRequest('auth/me.php'));
 
+export const changePassword = async passwords => getResponseData(await apiRequest('auth/change-password.php', {
+  method: 'POST',
+  body: passwords,
+}));
+
 export const updateProfile = async profile => {
   const form = new FormData();
   form.append('username', profile.name || '');
   form.append('email', profile.email || '');
-  form.append('batch', profile.classYear || '');
-  form.append('department', profile.department || '');
+  form.append('major', profile.major || '');
   form.append('roll_number', profile.rollNumber || '');
+  form.append('batch', profile.classYear || '');
   form.append('birthday', profile.birthday || '');
   form.append('address', profile.address || '');
   form.append('bio', profile.bio || '');
