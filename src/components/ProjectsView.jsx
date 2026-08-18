@@ -13,7 +13,7 @@ const semesterCounts = {
 
 const romanNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
-const batchOptions = Object.entries(semesterCounts)
+const baseBatchOptions = Object.entries(semesterCounts)
   .flatMap(([year, semesterCount]) => Array.from({ length: semesterCount }, (_, index) => index + 1).map(semester => ({
     id: `${year}-${semester}`,
     year: Number(year),
@@ -41,7 +41,7 @@ function matchesCategory(project, category) {
 function ProjectTile({ project, onLike, onBookmark, onOpen, isGuest }) {
   return <article className="project-tile clickable-card" role="button" tabIndex="0" onClick={() => onOpen(project.id)} onKeyDown={event => { if (event.key === 'Enter') onOpen(project.id); }}>
     <div className="project-tile-image"><img src={project.image} alt={project.title}/><button className={project.bookmarked ? 'bookmarked' : ''} aria-label={isGuest ? 'Log in to bookmark projects' : `Bookmark ${project.title}`} title={isGuest ? 'Log in to bookmark projects' : undefined} disabled={isGuest} onClick={event => { event.stopPropagation(); onBookmark(project.id); }}>{project.bookmarked ? <BookmarkCheck fill="currentColor"/> : <Bookmark/>}</button></div>
-    <div className="project-tile-body"><div className="tags"><span>{project.tags?.[0] || 'Other'}</span>{project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}</div><h3>{project.title}</h3><p>{project.tagline || project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label={`Like ${project.title}`} onClick={event => { event.stopPropagation(); onLike(project.id); }}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div>
+    <div className="project-tile-body"><div className="tags"><span>{project.tags?.[0] || 'Other'}</span>{(project.batchLabels?.length ? project.batchLabels : [project.batchLabel].filter(Boolean)).map(label => <span className="batch-tag" key={label}>{label}</span>)}</div><h3>{project.title}</h3><p>{project.tagline || project.description}</p><footer><b>{project.initials}</b><strong>{project.author}</strong><button aria-label={`Like ${project.title}`} onClick={event => { event.stopPropagation(); onLike(project.id); }}><Heart fill={project.liked ? 'currentColor' : 'none'}/></button></footer></div>
   </article>;
 }
 
@@ -50,11 +50,31 @@ export default function ProjectsView({ projects, onLike, onBookmark, onOpen, isG
   const [batch, setBatch] = useState(null);
   const [batchQuery, setBatchQuery] = useState('');
   const [batchOpen, setBatchOpen] = useState(false);
+  const batchOptions = useMemo(() => {
+    const options = [...baseBatchOptions];
+
+    projects.forEach(project => {
+      (project.batchSemesters || []).forEach(({ year, semester }) => {
+        const id = `${year}-${semester}`;
+        if (!year || !semester || options.some(option => option.id === id)) return;
+        options.push({
+          id,
+          year: Number(year),
+          semester: String(semester),
+          label: `Batch ${year} Semester ${romanNumerals[Number(semester) - 1] || semester}`,
+        });
+      });
+    });
+
+    return options.sort((a, b) => b.year - a.year || Number(a.semester) - Number(b.semester));
+  }, [projects]);
   const matchingBatches = batchOptions.filter(option => option.label.toLowerCase().includes(batchQuery.toLowerCase().trim()));
   const visibleProjects = useMemo(() => projects.filter(project => {
-    const matchesBatch = !batch || (
-      Number(project.batch_year) === batch.year
-      && String(project.semester || '') === batch.semester
+    const projectBatches = project.batchSemesters?.length
+      ? project.batchSemesters
+      : [{ year: Number(project.batch_year), semester: Number(project.semester) }];
+    const matchesBatch = !batch || projectBatches.some(item =>
+      item.year === batch.year && String(item.semester) === batch.semester
     );
     return matchesCategory(project, category) && matchesBatch;
   }), [projects, category, batch]);

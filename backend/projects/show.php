@@ -49,7 +49,7 @@ if ($project['status'] === 'private' && (int) $project['user_id'] !== $userId) {
 }
 
 $collabStmt = db()->prepare(
-    'SELECT u.user_id, u.username, u.email, u.profile_image, c.role, c.joined_at
+    'SELECT u.user_id, u.username, u.email, u.profile_image, u.batch, c.role, c.joined_at
      FROM collaborators c
      JOIN users u ON u.user_id = c.user_id
      WHERE c.project_id = ?

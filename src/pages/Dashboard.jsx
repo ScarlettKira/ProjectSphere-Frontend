@@ -39,6 +39,16 @@ const resolveBackendAsset = (path) => {
   return `${API_BASE_URL}/${String(path).replace(/^\//, "")}`;
 };
 
+function getCurrentSemesterForBatch(year) {
+  const numericYear = Number(year);
+  if (!numericYear) return null;
+  if (CURRENT_SEMESTER_BY_BATCH[numericYear]) return CURRENT_SEMESTER_BY_BATCH[numericYear];
+
+  // A batch normally advances by two semesters per academic year. Keep the
+  // result within the supported ten-semester programme for older/new batches.
+  return Math.min(10, Math.max(1, (new Date().getFullYear() - numericYear) * 2));
+}
+
 const normalizeProject = (project) => ({
   ...project,
   id: Number(project.project_id),
@@ -57,6 +67,24 @@ const normalizeProject = (project) => ({
     const year = source.match(/\b(20\d{2})\b/)?.[1];
     return year ? `B-${year}` : '';
   })(),
+  batchLabels: [...new Set([
+    Number(project.batch_year),
+    ...(project.collaborator_batches || project.collaborators || []).map(member =>
+      Number(`${member.batch || ''} ${member.email || ''}`.match(/\b(20\d{2})\b/)?.[1])
+    ),
+  ].filter(Boolean))].sort((a, b) => a - b).map(year => `B-${year}`),
+  batchSemesters: [
+    ...(project.batch_year && project.semester
+      ? [{ year: Number(project.batch_year), semester: Number(project.semester), role: 'owner' }]
+      : []),
+    ...(project.collaborator_batches || project.collaborators || []).flatMap(member => {
+      const year = Number(`${member.batch || ''} ${member.email || ''}`.match(/\b(20\d{2})\b/)?.[1]);
+      const semester = getCurrentSemesterForBatch(year);
+      return year && semester ? [{ year, semester, role: 'collaborator' }] : [];
+    }),
+  ].filter((entry, index, entries) => entries.findIndex(candidate =>
+    candidate.year === entry.year && candidate.semester === entry.semester
+  ) === index),
 });
 
 const HISTORY_TTL = 24 * 60 * 60 * 1000;
@@ -154,7 +182,7 @@ function getInitials(user) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function Topbar({ search, setSearch, user, onProfile, active, bookmarkQuery, setBookmarkQuery, historyFilter, setHistoryFilter, historyCategories, notifications, unreadCount, onToggleNotifications, notificationsOpen, onOpenNotification }) {
+function Topbar({ search, setSearch, user, onHome, onProfile, active, bookmarkQuery, setBookmarkQuery, historyFilter, setHistoryFilter, historyCategories, notifications, unreadCount, onToggleNotifications, notificationsOpen, onOpenNotification }) {
   const displayName = getDisplayName(user);
   const subtitle = getUserSubtitle(user);
   const initials = getInitials(user);
@@ -162,13 +190,13 @@ function Topbar({ search, setSearch, user, onProfile, active, bookmarkQuery, set
 
   return (
     <header className="dash-topbar">
-      <div className="dash-brand">
+      <button type="button" className="dash-brand" onClick={onHome} aria-label="Go to dashboard">
         <img src={logo} alt="Project Sphere" />
         <div>
           <small>PROJECT</small>
           <strong>SPHERE</strong>
         </div>
-      </div>
+      </button>
       {active === "history" ? <div className="history-topbar-center"><h1>History</h1><div className="history-filters">{['All', ...historyCategories].map(category => <button key={category} className={historyFilter === category ? 'active' : ''} onClick={() => setHistoryFilter(category)}>{category}</button>)}</div></div> : active === "bookmarks" ? <div className="bookmarks-topbar-heading"><h1>My Bookmarks</h1><p>Here is the collection of cosmic innovations &amp; academic breakthroughs...</p></div> : <label className="dash-search">
         <Search size={20} />
         <input
@@ -237,7 +265,7 @@ function Card({ project, onLike, onBookmark, onOpen, isGuest = false }) {
       <div className="card-body">
         <div className="tags">
           <span>{project.tags?.[0] || "Other"}</span>
-          {project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}
+          {(project.batchLabels?.length ? project.batchLabels : [project.batchLabel].filter(Boolean)).map(label => <span className="batch-tag" key={label}>{label}</span>)}
         </div>
         <h3>{project.title}</h3>
         <p>{project.tagline || project.description}</p>
@@ -701,6 +729,13 @@ export default function Dashboard() {
     localStorage.setItem(getHistoryStorageKey(user), JSON.stringify(next));
   };
 
+  const removeHistoryProjects = ids => {
+    const selectedIds = new Set(ids.map(Number));
+    const next = projectHistory.filter(entry => !selectedIds.has(Number(entry.projectId)));
+    setProjectHistory(next);
+    localStorage.setItem(getHistoryStorageKey(user), JSON.stringify(next));
+  };
+
   const clearProjectHistory = () => {
     setProjectHistory([]);
     localStorage.removeItem(getHistoryStorageKey(user));
@@ -796,6 +831,7 @@ export default function Dashboard() {
         setFilter={setHistoryFilter}
         onOpen={openProject}
         onRemove={removeHistoryProject}
+        onRemoveMany={removeHistoryProjects}
         onClear={clearProjectHistory}
       />
     );
@@ -949,7 +985,7 @@ export default function Dashboard() {
 
   return (
     <div className={`dash-page ${specialMode}`}>
-      <Topbar search={search} setSearch={setSearch} user={user} onProfile={() => navigate("profile")} active={selectedProjectId ? "detail" : active} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery} historyFilter={historyFilter} setHistoryFilter={setHistoryFilter} historyCategories={historyCategories} notifications={notifications} unreadCount={unreadCount} notificationsOpen={notificationsOpen} onToggleNotifications={toggleNotifications} onOpenNotification={openNotification} />
+      <Topbar search={search} setSearch={setSearch} user={user} onHome={() => navigate("dashboard")} onProfile={() => navigate("profile")} active={selectedProjectId ? "detail" : active} bookmarkQuery={bookmarkQuery} setBookmarkQuery={setBookmarkQuery} historyFilter={historyFilter} setHistoryFilter={setHistoryFilter} historyCategories={historyCategories} notifications={notifications} unreadCount={unreadCount} notificationsOpen={notificationsOpen} onToggleNotifications={toggleNotifications} onOpenNotification={openNotification} />
 
       <div className="dash-layout">
         <DashboardSidebar active={active} onNavigate={navigate} user={user} />

@@ -7,7 +7,7 @@ export default function ProjectCard({ project }) {
       <div className="project-content">
         <div className="tags">
           <span>{project.category}</span>
-          {project.batchLabel && <span className="batch-tag">{project.batchLabel}</span>}
+          {(project.batchLabels?.length ? project.batchLabels : [project.batchLabel].filter(Boolean)).map(label => <span className="batch-tag" key={label}>{label}</span>)}
         </div>
         <h3>{project.title}</h3>
         <p>{project.tagline || project.description}</p>

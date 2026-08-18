@@ -98,6 +98,36 @@ foreach ($projects as &$project) {
 }
 unset($project);
 
+// Include each collaborator's batch so the client can list a shared project
+// under every participating batch, not only under the project owner's batch.
+$projectIds = array_map(static fn(array $project): int => (int) $project['project_id'], $projects);
+$collaboratorBatches = [];
+
+if ($projectIds) {
+    $placeholders = implode(',', array_fill(0, count($projectIds), '?'));
+    $collaboratorStmt = db()->prepare(
+        "SELECT c.project_id, u.user_id, u.batch, u.email
+         FROM collaborators c
+         JOIN users u ON u.user_id = c.user_id
+         WHERE c.project_id IN ($placeholders)
+         ORDER BY c.joined_at"
+    );
+    $collaboratorStmt->execute($projectIds);
+
+    foreach ($collaboratorStmt->fetchAll() as $collaborator) {
+        $collaboratorBatches[(int) $collaborator['project_id']][] = [
+            'user_id' => (int) $collaborator['user_id'],
+            'batch' => $collaborator['batch'],
+            'email' => $collaborator['email'],
+        ];
+    }
+}
+
+foreach ($projects as &$project) {
+    $project['collaborator_batches'] = $collaboratorBatches[(int) $project['project_id']] ?? [];
+}
+unset($project);
+
 success([
     'projects' => $projects,
     'pagination' => [
